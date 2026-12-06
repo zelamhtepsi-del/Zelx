@@ -30,7 +30,7 @@ if (isset($years[0])) { $undated = $years[0]; unset($years[0]); $years[0] = $und
 <?php if ($year): ?>
 		<h2 class="year__title"><?= $year ?></h2>
 <?php endif; ?>
-		<?= View::cards($list, $year === array_key_first($years) ? 3 : 0) ?>
+		<?= View::tiles($list, $year === array_key_first($years) ? 4 : 0, 0, false) ?>
 	</section>
 <?php endforeach; ?>
 </div>

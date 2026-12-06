@@ -19,6 +19,6 @@ $intro = trim((string) $page->get('summary'));
 <?php endif; ?>
 	</header>
 	<?= $page->template->hasField('body') ? View::body($page) : '' ?>
-	<?= View::cards($items, 4) ?>
-	<?= View::pagination($items, $page) ?>
+	<?= View::tiles($items, 4, 0, false) ?>
+	<?= View::pager($items, $page) ?>
 </div>

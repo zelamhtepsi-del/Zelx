@@ -20,8 +20,11 @@ $section = View::sectionOf($page);
 $settings = Ui::settings();
 $code = Locale::code($language);
 $home = $pages->get('/');
+$primary = View::sections(['/ceramics/', '/projects/', '/archive/', '/about/']);
+$aside = View::sections(['/press/', '/contact/']);
+$footerSections = View::sections(['/about/', '/press/', '/contact/']);
 $email = trim((string) $settings->get('email'));
-$sameAs = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $settings->get('same_as')) ?: [])));
+$sameAs = array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) $settings->get('same_as')) ?: [])));
 // Each domain gets its own analytics: .ru — Yandex Metrika, .com — Google Analytics.
 $metrikaId = $language->isDefault() ? preg_replace('/\D/', '', (string) $settings->get('metrika_id')) : '';
 $gaId = $language->isDefault() ? '' : preg_replace('/[^A-Z0-9-]/', '', strtoupper((string) $settings->get('ga_id')));
@@ -37,11 +40,12 @@ $analytics = Seo::indexable() && !$is404 && ($metrikaId !== '' || $gaId !== '');
 	: Seo::head($page, max(1, $pageNum), $noindex) ?>
 
 <?php // Both scripts appear on every page (RU/EN switch, names of publications): preload both, so no text reflows. ?>
-<link rel="preload" href="<?= $assets ?>fonts/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="<?= $assets ?>fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="<?= $assets ?>fonts/masvol-thin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= $assets ?>fonts/fira-latin-300.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= $assets ?>fonts/fira-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= $assets ?>fonts/fira-cyrillic-300.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= $assets ?>fonts/fira-cyrillic-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= $version('css/site.css') ?>">
-<meta name="theme-color" content="#FDFFFC">
+<meta name="theme-color" content="#FBFBFF">
 <?= $is404 ? '' : Seo::jsonLd($page) ?>
 
 <script src="<?= $version('js/site.js') ?>" defer></script>
@@ -51,43 +55,39 @@ $analytics = Seo::indexable() && !$is404 && ($metrikaId !== '' || $gaId !== '');
 <div class="loader" aria-hidden="true" data-loader><?= View::logo(false) ?></div>
 <a class="skip" href="#main"><?= Ui::e(Ui::t('skipToContent')) ?></a>
 <header class="site-header" data-header>
-	<div class="site-header__inner wrap">
-		<a class="logo" href="<?= $home->url ?>"<?= $page->id === 1 ? ' aria-current="page"' : '' ?>><?= View::logo() ?></a>
-		<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-menu-toggle><?= Ui::e(Ui::t('menu')) ?></button>
+	<div class="site-header__inner">
 		<nav class="site-nav" id="site-nav" aria-label="<?= Ui::e(Ui::t('mainNav')) ?>" data-menu>
 			<ul class="site-nav__list" role="list">
-<?php foreach (View::sections() as $item):
-	$current = $section && $section->id === $item->id; ?>
-				<li><a class="site-nav__link" href="<?= $item->url ?>"<?= $current ? ($page->id === $item->id ? ' aria-current="page"' : ' aria-current="true"') : '' ?>><?= Ui::e((string) $item->title) ?></a></li>
-<?php endforeach; ?>
+				<?= View::sectionLinks($primary, $section, 'site-nav__link') ?>
 			</ul>
-			<?= View::languageSwitch($page) ?>
-
+			<ul class="site-nav__list site-nav__list--aside" role="list">
+				<?= View::sectionLinks($aside, $section, 'site-nav__link') ?>
+				<li><?= View::languageLink($page, 'site-nav__link lang') ?></li>
+			</ul>
 		</nav>
+		<a class="logo" href="<?= $home->url ?>"<?= $page->id === 1 ? ' aria-current="page"' : '' ?>><?= View::logo() ?></a>
+		<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-menu-toggle><?= Ui::e(Ui::t('menu')) ?></button>
 	</div>
 </header>
 <main id="main" class="site-main" tabindex="-1">
 <?= $content ?>
 </main>
 <footer class="site-footer">
-	<div class="wrap site-footer__inner">
-		<p class="site-footer__name"><?= Ui::e(Ui::t('artistName')) ?></p>
-<?php if ($email !== ''): ?>
-		<p><a href="mailto:<?= Ui::e($email) ?>"><?= Ui::e($email) ?></a></p>
-<?php endif; ?>
-<?php if ($sameAs): ?>
-		<ul class="site-footer__links" role="list">
-<?php foreach ($sameAs as $url): $host = preg_replace('/^www\./', '', (string) parse_url($url, PHP_URL_HOST)); ?>
-			<li><a href="<?= Ui::e($url) ?>" rel="me"><?= Ui::e($host ?: $url) ?></a></li>
-<?php endforeach; ?>
-		</ul>
-<?php endif; ?>
-		<p class="site-footer__legal"><?= Ui::e(Ui::t('copyright', (int) date('Y'), Ui::t('artistName'))) ?>
+	<p class="site-footer__legal"><?= Ui::e(Ui::t('copyrightShort', Ui::t('artistName'))) ?>
 <?php $privacy = $pages->get('/privacy/'); if ($privacy->id && Locale::isAvailable($privacy, $language)): ?>
-			<a href="<?= $privacy->url ?>"><?= Ui::e(Ui::t('privacy')) ?></a>
+		<a href="<?= $privacy->url ?>"><?= Ui::e(Ui::t('privacy')) ?></a>
 <?php endif; ?>
-		</p>
-	</div>
+	</p>
+	<ul class="site-footer__links" role="list">
+<?php if ($email !== ''): ?>
+		<li><a href="mailto:<?= Ui::e($email) ?>"><?= Ui::e($email) ?></a></li>
+<?php endif; ?>
+<?php foreach ($sameAs as $url): $host = preg_replace('/^www\./', '', (string) parse_url($url, PHP_URL_HOST)); ?>
+		<li><a href="<?= Ui::e($url) ?>" rel="me"><?= Ui::e(preg_replace('/\.(com|ru|org|net)$/', '', $host ?: $url)) ?></a></li>
+<?php endforeach; ?>
+		<?= View::sectionLinks($footerSections, $section, '') ?>
+		<li><?= View::languageLink($page) ?></li>
+	</ul>
 </footer>
 <dialog class="zoom" data-zoom-dialog aria-label="<?= Ui::e(Ui::t('zoom')) ?>">
 	<button class="zoom__close" type="button" data-zoom-close><?= Ui::e(Ui::t('close')) ?></button>

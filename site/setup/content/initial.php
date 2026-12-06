@@ -133,6 +133,17 @@ return [
 	],
 
 	'about' => [
+		// "Facts" column and the quote on the about page: only what the owner's texts say (the about text
+		// above; practice — the owner's text on «Оазис времени»; the quote — her words from the same text).
+		'facts' => [
+			"Родилась: Москва\nЖивёт и работает: Махачкала\nОбразование: Российский государственный университет имени А. Н. Косыгина\nПрактика: керамика, костюм, дизайн мебели, живопись, графика\nОсновала: бренд одежды Asiya Bareeva, концепт-стор FLAT22",
+			"Born: Moscow\nBased: Makhachkala\nEducation: Kosygin Russian State University\nPractice: ceramics, costume, furniture design, painting, graphics\nFounder: Asiya Bareeva (clothing brand), FLAT22",
+		],
+		'quote' => [
+			'Мои работы давно живут не только в мастерской. Они проникают в дома тех, кто их выбирает, и становятся частью чьей-то повседневности. Я благодарна каждому, кто причастен к этому саду, кто помогает ему расти вместе со мной.',
+			'My works have long lived not only in the studio. They find their way into the homes of those who choose them and become part of someone’s everyday life. I am grateful to everyone who is part of this garden, who helps it grow along with me.',
+		],
+		'quote_source' => ['Асия Бареева · Оазис времени', 'Asiya Bareeva · Oasis of Time'],
 		'summary' => [
 			'Асия Бареева — дизайнер одежды, керамистка и основатель концепт-стора FLAT22.',
 			'Asiya Bareeva is a clothing designer, ceramicist and the founder of the FLAT22 concept store.',

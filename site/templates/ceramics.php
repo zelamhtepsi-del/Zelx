@@ -1,7 +1,8 @@
 <?php namespace ProcessWire;
 
 /**
- * Ceramics catalogue (all works) and, via category.php, one category.
+ * Ceramics catalogue (all works) and, via category.php, one category — one screen:
+ * filters with counts, a 6 × 2 grid of works, pages with a progress bar.
  * Category links are real URLs; site.js swaps only the #catalog region without reloading.
  *
  * @var CeramicsPage|CategoryPage $page
@@ -9,37 +10,41 @@
  * @var int $pageNum
  */
 
+$perPage = 12;
 $ceramics = $page->template->name === 'category' ? $page->parent : $page;
-$items = $page->items((int) $config->site['perPage']);
+$items = $page->items($perPage);
 if ($pageNum > 1 && !$items->count()) throw new Wire404Exception();
 $intro = trim((string) $page->get('summary'));
 $collections = $pages->get('/ceramics/collections/');
+$filter = static function (Page $target, string $label, int $count) use ($page): string {
+	return '<li><a href="' . $target->url . '" data-catalog-link' . ($page->id === $target->id ? ' aria-current="page"' : '') . '>'
+		. Ui::e($label) . ($count ? '<sup>' . $count . '</sup>' : '') . '</a></li>';
+};
 ?>
-<div class="wrap catalog-page">
-	<header class="page-head">
-		<h1 class="page-head__title" data-catalog-title><?= Ui::e((string) $page->title) ?></h1>
-	</header>
-	<nav class="catalog-nav" aria-label="<?= Ui::e(Ui::t('categories')) ?>" data-catalog-nav>
-		<ul role="list">
-			<li><a href="<?= $ceramics->url ?>" data-catalog-link<?= $page->id === $ceramics->id ? ' aria-current="page"' : '' ?>><?= Ui::e(Ui::t('allWorks')) ?></a></li>
+<div class="catalog-page screen screen--fixed">
+	<div class="filters">
+		<h1 class="caps" data-catalog-title><?= Ui::e((string) $ceramics->title) ?></h1>
+		<nav aria-label="<?= Ui::e(Ui::t('categories')) ?>" data-catalog-nav>
+			<ul role="list">
+				<?= $filter($ceramics, Ui::t('allWorks'), $pages->count(ArtworkPage::catalogSelector())) ?>
 <?php foreach ($ceramics->publicCategories() as $category): ?>
-			<li><a href="<?= $category->url ?>" data-catalog-link<?= $page->id === $category->id ? ' aria-current="page"' : '' ?>><?= Ui::e((string) $category->title) ?></a></li>
+				<?= $filter($category, (string) $category->title, $pages->count(ArtworkPage::catalogSelector($category))) ?>
 <?php endforeach; ?>
 <?php if (Locale::isAvailable($collections, Locale::current())): ?>
-			<li class="catalog-nav__aside"><a href="<?= $collections->url ?>"><?= Ui::e((string) $collections->title) ?></a></li>
+				<li><a href="<?= $collections->url ?>"><?= Ui::e((string) $collections->title) ?></a></li>
 <?php endif; ?>
-		</ul>
-	</nav>
+			</ul>
+		</nav>
+	</div>
 	<section id="catalog" class="catalog" aria-live="polite" data-catalog data-title="<?= Ui::e($page->seoTitle()) ?>">
-<?php if ($intro !== ''): ?>
+<?php if ($intro !== '' && $pageNum < 2): ?>
 		<p class="catalog__intro"><?= Ui::e($intro) ?></p>
 <?php endif; ?>
-		<p class="catalog__count"><?= Ui::e(Ui::t('worksCount', $items->getTotal())) ?></p>
 <?php if ($items->count()): ?>
-		<?= View::cards($items, 4) ?>
-		<?= View::pagination($items, $page) ?>
+		<?= View::tiles($items, 6, $items->getStart()) ?>
+		<?= View::pager($items, $page) ?>
 <?php else: ?>
-		<p><?= Ui::e(Ui::t('noWorks')) ?></p>
+		<p class="empty"><?= Ui::e(Ui::t('noWorks')) ?></p>
 <?php endif; ?>
 	</section>
 </div>

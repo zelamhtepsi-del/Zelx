@@ -9,10 +9,10 @@ namespace ProcessWire;
 final class View
 {
 	/** Main sections in menu order; only those that exist in the current language. @return Page[] */
-	public static function sections(): array
+	public static function sections(array $paths = ['/ceramics/', '/projects/', '/archive/', '/about/', '/press/', '/contact/']): array
 	{
 		$out = [];
-		foreach (['/ceramics/', '/projects/', '/archive/', '/about/', '/press/', '/contact/'] as $path) {
+		foreach ($paths as $path) {
 			$section = wire()->pages->get($path);
 			if ($section->id && Locale::isAvailable($section, Locale::current())) $out[] = $section;
 		}
@@ -39,50 +39,26 @@ final class View
 		return trim((string) file_get_contents($file)) . ($withName ? '<span class="visually-hidden">' . $name . '</span>' : '');
 	}
 
-	/** RU / EN switch: links to the same page on the other host, or its nearest published ancestor. */
-	public static function languageSwitch(Page $page): string
+	/** Link to the same page on the other language's host (or its nearest published ancestor). */
+	public static function languageLink(Page $page, string $class = 'lang'): string
 	{
-		$current = Locale::current();
-		$items = [];
-		foreach (Locale::all() as $language) {
-			$code = Locale::code($language);
-			$label = strtoupper($code);
-			if ($language->id === $current->id) {
-				$items[] = '<span class="lang__item" aria-current="true">' . $label . '</span>';
-				continue;
-			}
-			$target = Locale::switchTarget($page, $language);
-			$items[] = '<a class="lang__item" href="' . Ui::e(Locale::absoluteUrl($target, $language)) . '" hreflang="' . $code . '" lang="' . $code . '">' . $label . '</a>';
-		}
-		return '<nav class="lang" aria-label="' . Ui::e(Ui::t('languageSwitch')) . '">' . implode('', $items) . '</nav>';
+		$other = Locale::other(Locale::current());
+		$code = Locale::code($other);
+		$target = Locale::switchTarget($page, $other);
+		return '<a class="' . $class . '" href="' . Ui::e(Locale::absoluteUrl($target, $other)) . '" hreflang="' . $code . '" lang="' . $code
+			. '" aria-label="' . Ui::e(Ui::tIn($other, 'languageName')) . '">' . strtoupper($code) . '</a>';
 	}
 
-	/** One catalogue card: image in its own proportions, title and a short meta line. */
-	public static function card(Page $item, string $sizes, string $meta = '', bool $priority = false): string
+	/** Links to sections as a plain list (header, footer, home menu). @param Page[] $sections */
+	public static function sectionLinks(array $sections, ?Page $current, string $class): string
 	{
-		$image = $item instanceof DefaultPage ? $item->primaryImage() : null;
-		$media = $image
-			? Media::picture($image, $sizes, ['context' => $item, 'alt' => Media::alt($image, $item), 'priority' => $priority])
-			: '';
-		return '<li class="card"><a class="card__link" href="' . Ui::e($item->url) . '">'
-			. '<span class="card__media">' . $media . '</span>'
-			. '<span class="card__title">' . Ui::e((string) $item->title) . '</span>'
-			. ($meta !== '' ? '<span class="card__meta">' . Ui::e($meta) . '</span>' : '')
-			. '</a></li>';
-	}
-
-	/** Sizes attribute for cards in the standard 2/3/4-column card grid. */
-	public const CARD_SIZES = '(min-width: 1024px) 23vw, (min-width: 640px) 31vw, 46vw';
-
-	/** Grid of cards. $first marks the first N images as high priority (above the fold). */
-	public static function cards(PageArray $items, int $priorityCount = 0): string
-	{
-		$out = [];
-		$i = 0;
-		foreach ($items as $item) {
-			$out[] = self::card($item, self::CARD_SIZES, self::metaLine($item), $i++ < $priorityCount);
+		$out = '';
+		foreach ($sections as $item) {
+			$on = $current && $current->id === $item->id;
+			$out .= '<li><a class="' . $class . '" href="' . $item->url . '"' . ($on ? ' aria-current="' . (wire()->page->id === $item->id ? 'page' : 'true') . '"' : '') . '>'
+				. Ui::e((string) $item->title) . '</a></li>';
 		}
-		return '<ul class="cards" role="list">' . implode('', $out) . '</ul>';
+		return $out;
 	}
 
 	/** Short meta for a card: year, plus the type of a project or archive item. */
@@ -103,26 +79,45 @@ final class View
 		return implode(' · ', $parts);
 	}
 
-	/** Previous / numbers / next links for a paginated PageArray (plain links, crawlable). */
-	public static function pagination(PageArray $items, Page $page): string
+	/**
+	 * Grid of works or entries as tiles: a photograph cropped to the tile, title and a number
+	 * (position in the list) or a short meta line. The box comes from the grid, so nothing moves.
+	 */
+	public static function tiles(PageArray $items, int $priorityCount = 0, int $start = 0, bool $numbered = true): string
+	{
+		$out = [];
+		$i = 0;
+		foreach ($items as $item) {
+			$image = $item instanceof DefaultPage ? $item->primaryImage() : null;
+			$media = $image ? Media::picture($image, '(min-width: 1024px) 17vw, (min-width: 640px) 31vw, 48vw', [
+				'context' => $item, 'alt' => Media::alt($image, $item), 'priority' => $i < $priorityCount,
+			]) : '';
+			$aside = $numbered ? sprintf('%02d', $start + $i + 1) : self::metaLine($item);
+			$i++;
+			$out[] = '<li class="tile"><a class="tile__link" href="' . Ui::e($item->url) . '">'
+				. '<span class="tile__media">' . $media . '</span>'
+				. '<span class="tile__caption"><span class="tile__title">' . Ui::e((string) $item->title) . '</span>'
+				. ($aside !== '' ? '<span>' . Ui::e($aside) . '</span>' : '') . '</span></a></li>';
+		}
+		return '<ul class="tiles" role="list">' . implode('', $out) . '</ul>';
+	}
+
+	/** "Page 1 / 2", a progress bar and ← → links (plain links, crawlable). */
+	public static function pager(PageArray $items, Page $page): string
 	{
 		$limit = $items->getLimit();
 		$total = $items->getTotal();
 		if ($limit < 1 || $total <= $limit) return '';
 		$pages = (int) ceil($total / $limit);
 		$current = (int) floor($items->getStart() / $limit) + 1;
-		$url = static function (int $n) use ($page): string {
-			return $page->url . ($n > 1 ? wire()->config->pageNumUrlPrefix . $n . '/' : '');
-		};
-		$links = [];
-		if ($current > 1) $links[] = '<a class="pager__step" rel="prev" href="' . Ui::e($url($current - 1)) . '" data-catalog-link>' . Ui::e(Ui::t('previous')) . '</a>';
-		for ($n = 1; $n <= $pages; $n++) {
-			$links[] = $n === $current
-				? '<span class="pager__num" aria-current="page">' . $n . '</span>'
-				: '<a class="pager__num" href="' . Ui::e($url($n)) . '" data-catalog-link>' . $n . '</a>';
-		}
-		if ($current < $pages) $links[] = '<a class="pager__step" rel="next" href="' . Ui::e($url($current + 1)) . '" data-catalog-link>' . Ui::e(Ui::t('next')) . '</a>';
-		return '<nav class="pager" aria-label="' . Ui::e(Ui::t('pagination')) . '">' . implode('', $links) . '</nav>';
+		$url = static fn(int $n): string => $page->url . ($n > 1 ? wire()->config->pageNumUrlPrefix . $n . '/' : '');
+		$step = static fn(int $n, string $rel, string $arrow, string $label): string => ($n >= 1 && $n <= $pages)
+			? '<a rel="' . $rel . '" href="' . Ui::e($url($n)) . '" data-catalog-link aria-label="' . Ui::e(Ui::t($label)) . '">' . $arrow . '</a>'
+			: '<span aria-hidden="true">' . $arrow . '</span>';
+		return '<nav class="pager caps" aria-label="' . Ui::e(Ui::t('pagination')) . '">'
+			. '<span>' . Ui::e(Ui::t('pageOf', $current, $pages)) . '</span>'
+			. '<span class="bar" aria-hidden="true"><i style="--progress:' . round($current / $pages * 100, 2) . '%"></i></span>'
+			. '<span class="arrows">' . $step($current - 1, 'prev', '←', 'previous') . $step($current + 1, 'next', '→', 'next') . '</span></nav>';
 	}
 
 	/**
@@ -176,6 +171,30 @@ final class View
 		return 'standard';
 	}
 
+	/** Compact facts in small capitals (label column + value). @param array<string,string> $facts */
+	public static function specs(array $facts, string $class = 'specs'): string
+	{
+		$facts = array_filter($facts, static fn($v): bool => trim((string) $v) !== '');
+		if (!$facts) return '';
+		$out = '';
+		foreach ($facts as $label => $value) $out .= '<dt>' . Ui::e((string) $label) . '</dt><dd>' . Ui::e((string) $value) . '</dd>';
+		return '<dl class="' . $class . '">' . $out . '</dl>';
+	}
+
+	/** The pages before and after $page in the list $selector describes. @return array{0:?Page,1:?Page} */
+	public static function neighbours(Page $page, string $selector): array
+	{
+		$ids = wire()->pages->findIDs($selector);
+		$at = array_search($page->id, $ids, true);
+		if ($at === false) return [null, null];
+		$get = static function (int $i) use ($ids): ?Page {
+			if (!isset($ids[$i])) return null;
+			$found = wire()->pages->get((int) $ids[$i]);
+			return $found->id && Locale::isAvailable($found, Locale::current()) ? $found : null;
+		};
+		return [$get($at - 1), $get($at + 1)];
+	}
+
 	/** <dl> of facts; values are already plain text. @param array<string,string> $facts */
 	public static function facts(array $facts): string
 	{
@@ -210,70 +229,6 @@ final class View
 			. '<video class="video__media" muted loop playsinline preload="none" aria-label="' . Ui::e($label) . '"' . $attributes . '></video>'
 			. '<button class="video__toggle" type="button" hidden data-label-play="' . Ui::e(Ui::t('playVideo')) . '" data-label-pause="' . Ui::e(Ui::t('pauseVideo')) . '">' . Ui::e(Ui::t('pauseVideo')) . '</button>'
 			. '</div>';
-	}
-
-	/**
-	 * Home cover: the looping video when one is uploaded, otherwise the poster photograph
-	 * (with its own vertical frame on phones). Natural proportions, capped to the viewport.
-	 */
-	public static function hero(Page $page): string
-	{
-		$video = self::video($page, 'video', 'video_poster', 'video_mobile', 'video_poster_mobile', true);
-		if ($video !== '') return $video;
-		$poster = Media::visible($page, 'video_poster')[0] ?? null;
-		if (!$poster) return '';
-		return Media::picture($poster, '100vw', [
-			'priority' => true,
-			'class' => 'hero__image',
-			'alt' => Media::alt($poster),
-			'mobile' => Media::visible($page, 'video_poster_mobile')[0] ?? null,
-		]);
-	}
-
-	/**
-	 * Editorial sequence of works or projects: large photographs in their own proportions,
-	 * placed asymmetrically on the 12-column grid by position (see .feature in site.css).
-	 */
-	public static function features(PageArray $items, string $modifier = 'works', int $priorityCount = 0): string
-	{
-		$out = [];
-		$i = 0;
-		foreach ($items as $item) {
-			$image = $item instanceof DefaultPage ? $item->primaryImage() : null;
-			if (!$image) continue;
-			$media = Media::picture($image, '(min-width: 1024px) 58vw, 100vw', [
-				'context' => $item, 'alt' => Media::alt($image, $item), 'priority' => $i++ < $priorityCount,
-			]);
-			$meta = self::metaLine($item);
-			$out[] = '<li class="feature__item"><a class="feature__link" href="' . Ui::e($item->url) . '">'
-				. '<span class="feature__media">' . $media . '</span>'
-				. '<span class="feature__caption"><span class="feature__title">' . Ui::e((string) $item->title) . '</span>'
-				. ($meta !== '' ? '<span class="feature__meta">' . Ui::e($meta) . '</span>' : '')
-				. '</span></a></li>';
-		}
-		return $out ? '<ul class="feature feature--' . $modifier . '" role="list">' . implode('', $out) . '</ul>' : '';
-	}
-
-	/** Kinds of relation in display order (option values of the organization's "relation" field). */
-	public const RELATIONS = ['press', 'collaboration', 'gallery', 'event'];
-
-	/** Organisations grouped by relation: one row per kind, label on the left, logos on the right. */
-	public static function organizationGroups(PageArray $items): string
-	{
-		$groups = [];
-		foreach (self::RELATIONS as $key) $groups[$key] = new PageArray();
-		foreach ($items as $org) {
-			$relation = $org->get('relation');
-			$value = $relation instanceof SelectableOptionArray && $relation->count() ? (string) $relation->first()->value : 'press';
-			($groups[$value] ?? $groups['press'])->add($org);
-		}
-		$rows = '';
-		foreach ($groups as $key => $orgs) {
-			if (!$orgs->count()) continue;
-			$rows .= '<div class="relations__row"><h3 class="relations__label">' . Ui::e(Ui::t('relation_' . $key)) . '</h3>'
-				. self::organizations($orgs) . '</div>';
-		}
-		return $rows !== '' ? '<div class="relations">' . $rows . '</div>' : '';
 	}
 
 	/** Rich text from the editor (already sanitised by the field's settings). */

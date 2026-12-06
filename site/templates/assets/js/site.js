@@ -3,6 +3,7 @@
  * 1. Mobile menu. 2. Catalogue filtering without reload (real URLs, history, back/forward).
  * 3. Zoom of artwork photographs in a native <dialog>. 4. Background video with poster.
  * 5. Loading screen: fades out once the page has loaded (shown at least ~1.4 s, at most 2.5 s).
+ * 6. Home slideshow. 7. Artwork photographs: thumbnails show the photo in the frame. 8. Project strip.
  */
 (function () {
 	'use strict';
@@ -41,9 +42,9 @@
 			var canonical = document.querySelector('link[rel="canonical"]');
 			var nextCanonical = doc.querySelector('link[rel="canonical"]');
 			if (canonical && nextCanonical) canonical.href = nextCanonical.href;
-			var langs = document.querySelector('.lang');
-			var nextLangs = doc.querySelector('.lang');
-			if (langs && nextLangs) langs.innerHTML = nextLangs.innerHTML;
+			var langs = document.querySelectorAll('a.lang');
+			var nextLangs = doc.querySelectorAll('a.lang');
+			for (var l = 0; l < langs.length && l < nextLangs.length; l++) langs[l].href = nextLangs[l].href;
 		};
 
 		var load = function (url, push) {
@@ -173,5 +174,112 @@
 		var ready = function () { window.setTimeout(hide, Math.max(0, minimum - elapsed())); };
 		if (document.readyState === 'complete') ready(); else window.addEventListener('load', ready);
 		window.setTimeout(hide, Math.max(0, 2500 - elapsed()));
+	}
+
+	var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+
+	/* 6. Home slideshow: ← →, keyboard, a slow automatic change (not with reduced motion). */
+	var slides = document.querySelector('[data-slides]');
+	if (slides) {
+		var items = slides.querySelectorAll('[data-slide]');
+		var caption = slides.querySelector('[data-slide-caption]');
+		var counter = slides.querySelector('[data-slide-index]');
+		var dots = slides.querySelectorAll('[data-slide-dots] i');
+		var controls = slides.querySelector('[data-slide-controls]');
+		var current = 0;
+		var timer = null;
+		var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		var go = function (i) {
+			items[current].classList.remove('is-on');
+			items[current].setAttribute('aria-hidden', 'true');
+			items[current].setAttribute('tabindex', '-1');
+			if (dots[current]) dots[current].classList.remove('is-on');
+			current = (i + items.length) % items.length;
+			var item = items[current];
+			item.classList.add('is-on');
+			item.removeAttribute('aria-hidden');
+			item.removeAttribute('tabindex');
+			if (dots[current]) dots[current].classList.add('is-on');
+			if (counter) counter.textContent = pad(current + 1);
+			if (caption) {
+				caption.textContent = item.getAttribute('data-title');
+				var project = item.getAttribute('data-project');
+				if (project) {
+					var span = document.createElement('span');
+					span.textContent = ' · ' + project;
+					caption.appendChild(span);
+				}
+			}
+		};
+		var restart = function () {
+			if (timer) window.clearInterval(timer);
+			if (!still) timer = window.setInterval(function () { go(current + 1); }, 6000);
+		};
+		if (items.length > 1 && controls) {
+			controls.classList.remove('is-idle');
+			slides.querySelector('[data-slide-prev]').addEventListener('click', function () { go(current - 1); restart(); });
+			slides.querySelector('[data-slide-next]').addEventListener('click', function () { go(current + 1); restart(); });
+			slides.addEventListener('keydown', function (e) {
+				if (e.key === 'ArrowLeft') { go(current - 1); restart(); }
+				if (e.key === 'ArrowRight') { go(current + 1); restart(); }
+			});
+			slides.addEventListener('mouseenter', function () { if (timer) window.clearInterval(timer); });
+			slides.addEventListener('mouseleave', restart);
+			restart();
+		}
+	}
+
+	/* 7. Artwork: a thumbnail shows its photograph in the frame (the link still opens the full image). */
+	var stage = document.querySelector('[data-stage]');
+	if (stage) {
+		var frame = stage.querySelector('[data-stage-frame]');
+		var stageItems = stage.querySelectorAll('[data-stage-item]');
+		var thumbs = stage.querySelectorAll('[data-stage-thumb]');
+		var index = stage.querySelector('[data-stage-index]');
+		Array.prototype.forEach.call(thumbs, function (thumb) {
+			thumb.addEventListener('click', function (e) {
+				if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+				e.preventDefault();
+				var n = Number(thumb.getAttribute('data-stage-thumb'));
+				Array.prototype.forEach.call(stageItems, function (item, i) { item.classList.toggle('is-on', i === n); });
+				Array.prototype.forEach.call(thumbs, function (t, i) {
+					t.classList.toggle('is-on', i === n);
+					if (i === n) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current');
+				});
+				frame.style.setProperty('--ratio', stageItems[n].getAttribute('data-ratio'));
+				if (index) index.textContent = String(n + 1);
+			});
+		});
+	}
+
+	/* 8. Project strip: ← → scroll by one photograph; the counter and bar follow the scroll. */
+	var strip = document.querySelector('[data-strip]');
+	var stripNav = document.querySelector('[data-strip-nav]');
+	if (strip && stripNav) {
+		var cells = strip.children;
+		var stripIndex = stripNav.querySelector('[data-strip-index]');
+		var stripBar = stripNav.querySelector('[data-strip-bar]');
+		var at = function () {
+			var left = strip.scrollLeft;
+			var best = 0;
+			for (var c = 0; c < cells.length; c++) if (cells[c].offsetLeft - strip.offsetLeft <= left + 4) best = c;
+			if (strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 4) best = cells.length - 1;
+			return best;
+		};
+		var update = function () {
+			var n = at();
+			stripIndex.textContent = pad(n + 1);
+			stripBar.style.setProperty('--progress', ((n + 1) / cells.length * 100) + '%');
+		};
+		var move = function (step) {
+			var n = Math.max(0, Math.min(cells.length - 1, at() + step));
+			strip.scrollTo({ left: cells[n].offsetLeft - strip.offsetLeft, behavior: 'smooth' });
+		};
+		if (strip.scrollWidth > strip.clientWidth + 4) {
+			stripNav.classList.remove('is-idle');
+			stripNav.querySelector('[data-strip-prev]').addEventListener('click', function () { move(-1); });
+			stripNav.querySelector('[data-strip-next]').addEventListener('click', function () { move(1); });
+			strip.addEventListener('scroll', function () { window.requestAnimationFrame(update); }, { passive: true });
+		}
 	}
 })();

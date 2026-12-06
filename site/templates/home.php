@@ -1,78 +1,78 @@
 <?php namespace ProcessWire;
 
 /**
- * Home: cover photograph (or video), the artist's name and short bio, selected works (ceramics and
- * collectible design first), projects, fashion archive, and at the bottom press and professional
- * relations grouped by kind. Every block appears only when it has published content in this language.
+ * Home, one screen: the sections as large capitals with their counts and a short bio on the left;
+ * a framed slideshow of selected works on the right (without JS the first work is shown).
  *
  * @var DefaultPage $page
  * @var Pages $pages
  */
 
-$hero = View::hero($page);
 $works = View::available($page->get('featured_works'));
 if (!$works->count()) $works = $pages->find(ArtworkPage::catalogSelector() . ', limit=5');
-$projects = View::available($page->get('featured_projects'));
-$archive = View::available($page->get('featured_archive'));
-$ceramics = $pages->get('/ceramics/');
-$about = $pages->get('/about/');
-$pressPage = $pages->get('/press/');
 $summary = trim((string) $page->get('summary'));
-$relations = View::organizationGroups($pages->find('template=organization, featured=1, sort=sort'));
-$more = static fn(Page $target, string $label = ''): string => $target->id && Locale::isAvailable($target, Locale::current())
-	? '<a class="section__more" href="' . Ui::e($target->url) . '">' . Ui::e($label !== '' ? $label : Ui::t('viewAll')) . '</a>' : '';
+$language = Locale::current();
+$contact = $pages->get('/contact/');
+$press = $pages->get('/press/');
+
+// Counts next to sections that hold a list (works, projects, archive items).
+$counts = [
+	'/ceramics/' => $pages->count(ArtworkPage::catalogSelector()),
+	'/projects/' => View::available($pages->get('/projects/')->children('template=project'))->count(),
+	'/archive/' => View::available($pages->get('/archive/')->children())->count(),
+];
+
+$slides = [];
+foreach ($works as $work) {
+	$image = $work instanceof DefaultPage ? $work->primaryImage() : null;
+	if (!$image) continue;
+	$project = $work instanceof ArtworkPage ? View::available($work->projects())->first() : null;
+	$slides[] = ['page' => $work, 'image' => $image, 'project' => $project ? (string) $project->title : ''];
+}
+$total = count($slides);
 ?>
-<?php if ($hero): ?>
-<section class="hero wrap"><?= $hero ?></section>
-<?php endif; ?>
-
-<section class="intro wrap">
-	<h1 class="intro__name"><?= Ui::e(Ui::t('artistName')) ?></h1>
-	<div class="intro__text">
-		<p class="intro__role"><?= Ui::e(Ui::t('siteRole')) ?></p>
+<div class="home screen screen--fixed">
+	<section class="home__menu">
+		<h1 class="visually-hidden"><?= Ui::e(Ui::t('artistName')) ?></h1>
+		<ul class="bigmenu" role="list">
+<?php foreach (View::sections(['/ceramics/', '/projects/', '/archive/', '/about/']) as $section): $count = $counts[$section->path] ?? 0; ?>
+			<li><a href="<?= $section->url ?>"><span class="bigmenu__name"><?= Ui::e((string) $section->title) ?></span><?= $count ? '<sup>' . $count . '</sup>' : '' ?></a></li>
+<?php endforeach; ?>
+		</ul>
+		<div>
 <?php if ($summary !== ''): ?>
-		<p class="intro__summary"><?= nl2br(Ui::e($summary)) ?></p>
+			<p class="home__summary"><?= nl2br(Ui::e($summary)) ?></p>
 <?php endif; ?>
-		<?= $more($about, Ui::t('aboutMore')) ?>
-	</div>
-</section>
-
-<?php if ($works->count()): ?>
-<section class="section wrap" aria-labelledby="home-works">
-	<header class="section__head">
-		<h2 class="section__title" id="home-works"><?= Ui::e(Ui::t('featuredWorks')) ?></h2>
-		<?= $more($ceramics) ?>
-	</header>
-	<?= View::features($works, 'works', $hero ? 0 : 2) ?>
-</section>
+			<p class="home__links caps">
+<?php if ($contact->id && Locale::isAvailable($contact, $language)): ?>
+				<a href="<?= $contact->url ?>"><?= Ui::e(Ui::t('contactStudio')) ?></a>
 <?php endif; ?>
-
-<?php if ($projects->count()): ?>
-<section class="section wrap" aria-labelledby="home-projects">
-	<header class="section__head">
-		<h2 class="section__title" id="home-projects"><?= Ui::e(Ui::t('featuredProjects')) ?></h2>
-		<?= $more($pages->get('/projects/')) ?>
-	</header>
-	<?= View::features($projects, 'projects') ?>
-</section>
+<?php if ($press->id && Locale::isAvailable($press, $language)): ?>
+				<a href="<?= $press->url ?>"><?= Ui::e((string) $press->title) ?></a>
 <?php endif; ?>
-
-<?php if ($archive->count()): ?>
-<section class="section wrap" aria-labelledby="home-archive">
-	<header class="section__head">
-		<h2 class="section__title" id="home-archive"><?= Ui::e(Ui::t('featuredArchive')) ?></h2>
-		<?= $more($pages->get('/archive/')) ?>
-	</header>
-	<?= View::cards($archive) ?>
-</section>
+			</p>
+		</div>
+	</section>
+<?php if ($total): ?>
+	<section class="slides" aria-roledescription="carousel" aria-label="<?= Ui::e(Ui::t('featuredWorks')) ?>" data-slides>
+		<div class="slides__frame fr fr--fill">
+<?php foreach ($slides as $i => $slide): ?>
+			<a class="slide<?= $i === 0 ? ' is-on' : '' ?>" href="<?= Ui::e($slide['page']->url) ?>" data-slide data-title="<?= Ui::e((string) $slide['page']->title) ?>" data-project="<?= Ui::e($slide['project']) ?>"<?= $i ? ' tabindex="-1" aria-hidden="true"' : '' ?>>
+				<?= Media::picture($slide['image'], '(min-width: 1024px) 64vw, 100vw', ['context' => $slide['page'], 'alt' => Media::alt($slide['image'], $slide['page']), 'priority' => $i === 0, 'lazy' => $i > 0]) ?>
+			</a>
+<?php endforeach; ?>
+		</div>
+		<div class="slides__caption caps">
+			<span class="slides__title" data-slide-caption><?= Ui::e((string) $slides[0]['page']->title) ?><?= $slides[0]['project'] !== '' ? ' <span>· ' . Ui::e($slides[0]['project']) . '</span>' : '' ?></span>
+<?php if ($total > 1): ?>
+			<span aria-live="polite"><b class="dot" data-slide-index>01</b> / <?= sprintf('%02d', $total) ?></span>
+			<span class="slides__dots" aria-hidden="true" data-slide-dots><i class="is-on"></i><?= str_repeat('<i></i>', $total - 1) ?></span>
+			<span class="slides__controls arrows is-idle" data-slide-controls>
+				<button type="button" data-slide-prev aria-label="<?= Ui::e(Ui::t('previous')) ?>">←</button>
+				<button type="button" data-slide-next aria-label="<?= Ui::e(Ui::t('next')) ?>">→</button>
+			</span>
 <?php endif; ?>
-
-<?php if ($relations !== ''): ?>
-<section class="section wrap" aria-labelledby="home-relations">
-	<header class="section__head">
-		<h2 class="section__title" id="home-relations"><?= Ui::e(Ui::t('pressAndRelations')) ?></h2>
-		<?= $more($pressPage, Ui::t('allPress')) ?>
-	</header>
-	<?= $relations ?>
-</section>
+		</div>
+	</section>
 <?php endif; ?>
+</div>

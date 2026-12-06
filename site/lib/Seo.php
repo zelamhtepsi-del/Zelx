@@ -72,7 +72,7 @@ final class Seo
 		$language = Locale::current();
 		$home = Locale::absoluteUrl(wire()->pages->get('/'), $language);
 		$person = ['@type' => 'Person', '@id' => self::personId(), 'name' => Ui::t('artistName'), 'alternateName' => [Ui::t('artistNameAlt'), 'Asia Bareeva'], 'url' => $home];
-		$sameAs = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) Ui::settings()->get('same_as')) ?: [])));
+		$sameAs = array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) Ui::settings()->get('same_as')) ?: [])));
 		if ($sameAs) $person['sameAs'] = $sameAs;
 
 		$graph = [];

@@ -269,6 +269,15 @@ field('credits', 'FieldtypeTextareaLanguage', 'Участники и титры'
 	'rows' => 4, 'contentType' => FieldtypeTextarea::contentTypeUnknown, 'textformatters' => [],
 	'description' => 'По одному участнику в строке, например: «Фото — Имя Фамилия».',
 ]);
+field('facts', 'FieldtypeTextareaLanguage', 'Факты', [
+	'rows' => 6, 'contentType' => FieldtypeTextarea::contentTypeUnknown, 'textformatters' => [],
+	'description' => 'По одному факту в строке: «Название: значение», например «Родилась: Москва». Выводится колонкой «Факты».',
+]);
+field('quote', 'FieldtypeTextareaLanguage', 'Цитата', [
+	'rows' => 3, 'contentType' => FieldtypeTextarea::contentTypeUnknown, 'textformatters' => [],
+	'description' => 'Слова Асии без кавычек — кавычки добавятся сами.',
+]);
+field('quote_source', 'FieldtypeTextLanguage', 'Источник цитаты', ['textformatters' => [], 'description' => 'Например: «Асия Бареева · Оазис времени».']);
 field('client', 'FieldtypeText', 'Заказчик', ['columnWidth' => 50, 'textformatters' => []]);
 field('client_public', 'FieldtypeCheckbox', 'Показывать заказчика на сайте', ['columnWidth' => 50, 'description' => 'Только с разрешения заказчика.']);
 field('pub_date', 'FieldtypeDatetime', 'Дата публикации', ['dateOutputFormat' => 'Y-m-d', 'dateInputFormat' => 'Y-m-d', 'datepicker' => 3, 'columnWidth' => 50]);
@@ -581,7 +590,7 @@ $model = [
 	'archive' => ['summary', 'body', ...$seo],
 	'press' => ['summary', ...$seo],
 	'press-item' => ['organization', 'pub_date', 'link_url', 'link_url_en', 'file', 'images', 'summary', 'featured'],
-	'about' => ['summary', 'body', 'images', ...$seo],
+	'about' => ['summary', 'body', 'images', 'facts', 'quote', 'quote_source', ...$seo],
 	'contact' => ['summary', 'email', ...$seo],
 	'basic-page' => ['body', ...$seo],
 	'organization' => ['relation', 'logo', 'link_page', 'link_url', 'note', 'featured'],
@@ -594,6 +603,7 @@ foreach ($model as $name => $fieldNames) template($name, $templates->get($name)-
 context('home', 'summary', ['label' => 'Об авторе — коротко (на главной)']);
 context('home', 'video', ['label' => 'Главное видео (MP4)']);
 context('about', 'images', ['label' => 'Портрет и фотографии']);
+context('about', 'summary', ['label' => 'Главная фраза (крупно под именем)']);
 context('artwork', 'summary', ['label' => 'Краткое описание']);
 context('collection', 'works', ['label' => 'Произведения коллекции (для керамических коллекций)']);
 context('press-item', 'title', ['label' => 'Заголовок материала']);

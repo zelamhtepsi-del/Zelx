@@ -51,6 +51,21 @@ if ($about->id && is_file($portraitFile) && SetupPages::find('initial:about-port
 	SetupPages::remember('initial:about-portrait', $about);
 }
 
+// Facts and the quote on the about page (owner's texts, content/initial.php): once, only into empty fields.
+if ($about->id && SetupPages::find('initial:about-facts', fn() => null) === null) {
+	$about->of(false);
+	$filled = false;
+	foreach (['facts', 'quote', 'quote_source'] as $field) {
+		if (!$about->template->hasField($field) || !isset($data['about'][$field])) continue;
+		if (trim((string) $about->getLanguageValue($ru, $field)) !== '') continue;
+		$about->$field->setLanguageValue($ru, $data['about'][$field][0]);
+		$about->$field->setLanguageValue($en, $data['about'][$field][1]);
+		$filled = true;
+	}
+	if ($filled) { $pages->save($about); echo "Initial content: about facts and quote filled\n"; }
+	SetupPages::remember('initial:about-facts', $about);
+}
+
 if ($dir === '' || !is_dir($dir)) { echo "Initial content: no photo folder, skipped\n"; exit(0); }
 
 $photo = static function (string $key) use ($dir, $data): string {

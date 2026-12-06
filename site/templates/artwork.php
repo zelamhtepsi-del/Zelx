@@ -1,51 +1,76 @@
 <?php namespace ProcessWire;
 
 /**
- * One artwork: facts, photographs in their own proportions (zoom on click), description,
- * related projects and an e-mail enquiry link.
+ * One artwork, one screen: breadcrumbs, title and facts on the left with an enquiry link and
+ * ← → to the neighbouring works; on the right the photograph in its frame and the other photographs
+ * as thumbnails (links to the full image; site.js shows them in the frame). Video, if any, below.
  *
  * @var ArtworkPage $page
+ * @var Pages $pages
  */
 
-$facts = $page->facts();
 $categories = $page->publicCategories();
-if ($categories->count()) {
-	$facts = [Ui::t('category') => $categories->implode(', ', 'title')] + $facts;
-}
-$collections = View::available($page->get('collections_ref'));
-if ($collections->count()) $facts[Ui::t('collection')] = $collections->implode(', ', 'title');
-$mailto = $page->mailtoInquiry();
 $projects = View::available($page->projects());
+$collections = View::available($page->get('collections_ref'));
+$specs = [];
+if ($categories->count()) $specs[Ui::t('section')] = $categories->implode(', ', 'title');
+if ($projects->count()) $specs[Ui::t('project')] = $projects->implode(', ', 'title');
+if ($collections->count()) $specs[Ui::t('collection')] = $collections->implode(', ', 'title');
+$specs += $page->facts();
+$specs[Ui::t('author')] = Ui::t('artistName');
+$mailto = $page->mailtoInquiry();
 $summary = trim((string) $page->get('summary'));
+[$previous, $next] = View::neighbours($page, ArtworkPage::catalogSelector());
+$images = Media::visible($page, 'images');
+$count = count($images);
+$ceramics = $pages->get('/ceramics/');
+$zoomWidth = (int) $config->site['imageZoomWidth'];
+$video = View::video($page);
 ?>
-<article class="wrap artwork">
-	<div class="artwork__info">
-		<nav class="crumbs" aria-label="breadcrumbs">
-			<a href="<?= $pages->get('/ceramics/')->url ?>"><?= Ui::e((string) $pages->get('/ceramics/')->title) ?></a>
+<article class="work screen screen--fixed">
+	<section class="work__info">
+		<nav class="crumbs caps" aria-label="breadcrumbs">
+			<a href="<?= $ceramics->url ?>"><?= Ui::e((string) $ceramics->title) ?></a>
 <?php if ($categories->count()): ?>
-			<span aria-hidden="true">/</span> <a href="<?= $categories->first()->url ?>"><?= Ui::e((string) $categories->first()->title) ?></a>
+			/ <a href="<?= $categories->first()->url ?>"><?= Ui::e((string) $categories->first()->title) ?></a>
 <?php endif; ?>
 		</nav>
-		<h1 class="artwork__title"><?= Ui::e((string) $page->title) ?></h1>
+		<h1 class="work__title"><?= Ui::e((string) $page->title) ?></h1>
 <?php if ($summary !== ''): ?>
-		<p class="artwork__summary"><?= Ui::e($summary) ?></p>
+		<p class="work__summary"><?= Ui::e($summary) ?></p>
 <?php endif; ?>
-		<?= View::facts($facts) ?>
-<?php if ($mailto !== ''): ?>
-		<p><a class="button" href="<?= Ui::e($mailto) ?>"><?= Ui::e(Ui::t('inquire')) ?></a></p>
+		<?= View::specs($specs) ?>
+		<div class="work__text"><?= View::body($page) ?></div>
+		<div class="ask caps">
+			<?= $mailto !== '' ? '<a class="link" href="' . Ui::e($mailto) . '">' . Ui::e(Ui::t('askAboutWork')) . '</a>' : '<span></span>' ?>
+			<span class="arrows">
+				<?= $previous ? '<a href="' . $previous->url . '" rel="prev" aria-label="' . Ui::e(Ui::t('previousWork')) . '">←</a>' : '<span aria-hidden="true">←</span>' ?>
+				<?= $next ? '<a href="' . $next->url . '" rel="next" aria-label="' . Ui::e(Ui::t('nextWork')) . '">→</a>' : '<span aria-hidden="true">→</span>' ?>
+			</span>
+		</div>
+	</section>
+<?php if ($count): $first = $images[0]; ?>
+	<section class="stage" aria-label="<?= Ui::e(Ui::t('photosOf')) ?>" data-stage>
+		<div class="stage__main">
+			<div class="stage__frame fr fr--fill" style="--ratio:<?= round($first->width / max(1, $first->height), 5) ?>" data-stage-frame>
+<?php foreach ($images as $i => $image): $zoom = $image->width(min($image->width, $zoomWidth)); ?>
+				<div class="stage__item<?= $i === 0 ? ' is-on' : '' ?>" data-stage-item data-ratio="<?= round($image->width / max(1, $image->height), 5) ?>">
+					<a href="<?= Ui::e($zoom->url . '?v=' . $image->modified) ?>" data-zoom-link aria-label="<?= Ui::e(Ui::t('zoom') . ': ' . Ui::t('imageOf', $i + 1, $count)) ?>">
+						<?= Media::picture($image, '(min-width: 1024px) 50vw, 100vw', ['context' => $page, 'priority' => $i === 0, 'zoom' => true]) ?>
+					</a>
+				</div>
+<?php endforeach; ?>
+			</div>
+		</div>
+<?php if ($count > 1): ?>
+		<div class="thumbs">
+<?php foreach ($images as $i => $image): ?>
+			<a<?= $i === 0 ? ' class="is-on" aria-current="true"' : '' ?> href="<?= Ui::e($image->width(min($image->width, $zoomWidth))->url . '?v=' . $image->modified) ?>" data-stage-thumb="<?= $i ?>" aria-label="<?= Ui::e(Ui::t('imageOf', $i + 1, $count)) ?>"><?= Media::picture($image, '72px', ['alt' => '']) ?></a>
+<?php endforeach; ?>
+			<span class="thumbs__count caps"><span class="chip" data-stage-index>1</span> / <?= $count ?></span>
+		</div>
 <?php endif; ?>
-	</div>
-	<div class="artwork__media">
-		<?= View::gallery($page, true) ?>
-		<?= View::video($page) ?>
-	</div>
-	<div class="artwork__text">
-		<?= View::body($page) ?>
-	</div>
+	</section>
+<?php endif; ?>
 </article>
-<?php if ($projects->count()): ?>
-<section class="section wrap" aria-labelledby="artwork-projects">
-	<h2 class="section__title" id="artwork-projects"><?= Ui::e(Ui::t('relatedProjects')) ?></h2>
-	<?= View::cards($projects) ?>
-</section>
-<?php endif; ?>
+<?= $video !== '' ? '<section class="section wrap">' . $video . '</section>' : '' ?>
