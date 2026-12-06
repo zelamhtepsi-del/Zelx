@@ -25,6 +25,7 @@ $pages = $wire->pages;
 $wire->users->setCurrentUser($wire->users->get($wire->config->superUserPageID));
 
 function out(string $message): void { echo $message, "\n"; }
+require __DIR__ . '/SetupPages.php';
 
 // ---------------------------------------------------------------------------
 // 1. Modules (all from the core). LanguageSupport must be active before the rest.
@@ -163,7 +164,7 @@ function field(string $name, string $type, string $label, array $settings = []):
 /** Page reference field. $parentPath/$templateName restrict selectable pages. */
 function pageRef(string $name, string $label, string $templateName, ?string $parentPath, bool $multiple, array $settings = []): Field {
 	$template = wire()->templates->get($templateName);
-	$parentId = $parentPath ? wire()->pages->get($parentPath)->id : 0;
+	$parentId = $parentPath ? SetupPages::path($parentPath)->id : 0;
 	return field($name, 'FieldtypePage', $label, array_merge([
 		'derefAsPage' => $multiple ? FieldtypePage::derefAsPageArray : FieldtypePage::derefAsPageOrNullPage,
 		'inputfield' => $multiple ? 'InputfieldAsmSelect' : 'InputfieldSelect',
@@ -380,15 +381,18 @@ template('field-images', 'Поля фотографии', ['caption', 'credit', 
 // ---------------------------------------------------------------------------
 
 /**
- * Ensure a page exists. Titles are set only when the page is created.
+ * Ensure a page exists. It is created once (see SetupPages): titles are set only on creation, and a page
+ * the owner renamed, moved, trashed or deleted in the admin is never created again.
  * @param array{0:string,1:string} $titles [ru, en]
  */
 function ensurePage(string $parentPath, string $name, string $templateName, array $titles, array $options = []): Page {
 	$pages = wire()->pages;
 	$languages = wire()->languages;
-	$parent = $pages->get($parentPath);
-	$page = $pages->get("parent=$parent, name=$name, include=all");
-	if ($page->id) return $page;
+	$parent = SetupPages::path($parentPath);
+	if (!$parent->id) return new NullPage();
+	$key = rtrim($parentPath, '/') . "/$name/";
+	$page = SetupPages::find($key, fn() => $pages->get("parent=$parent, name=$name, include=all"));
+	if ($page) return $page;
 	$page = new Page();
 	$page->template = $templateName;
 	$page->parent = $parent;
@@ -399,6 +403,7 @@ function ensurePage(string $parentPath, string $name, string $templateName, arra
 	$page->set('status' . $languages->get('en')->id, 1);
 	if (!empty($options['hidden'])) $page->addStatus(Page::statusHidden);
 	$page->save();
+	SetupPages::remember($key, $page);
 	out("Page +{$page->path}");
 	return $page;
 }
@@ -525,12 +530,12 @@ context('field-inbox', 'credit', ['description' => 'Если не указан �
 context('inbox', 'title', ['collapsed' => Inputfield::collapsedYes]);
 context('field-inbox', 'move_to', ['label' => 'Перенести это фото в…', 'description' => '', 'columnWidth' => 100]);
 $inboxPage = ensurePage('/', 'inbox', 'inbox', ['Входящие фото', 'Inbox']);
-if ($inboxPage->isHidden()) {
+if ($inboxPage->id && $inboxPage->isHidden()) {
 	$inboxPage->of(false);
 	$inboxPage->removeStatus(Page::statusHidden);
 	$inboxPage->save();
 }
-if ($inboxPage->sort !== 0) $pages->sort($inboxPage, 0);
+if ($inboxPage->id && $inboxPage->sort !== 0) $pages->sort($inboxPage, 0);
 
 $model = [
 	'home' => ['video', 'video_poster', 'video_mobile', 'video_poster_mobile', 'featured_works', 'featured_projects', 'featured_archive', 'summary', ...$seo],

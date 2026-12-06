@@ -16,20 +16,24 @@ if (!isset($_SERVER['HTTP_HOST'])) $_SERVER['HTTP_HOST'] = 'localhost';
 include "$root/index.php";
 /** @var ProcessWire $wire */
 
+require __DIR__ . '/SetupPages.php';
 $update = in_array('--update', $argv, true);
 $data = require __DIR__ . '/content/press.php';
 $pages = $wire->pages;
 $ru = $wire->languages->getDefault();
 $en = $wire->languages->get('en');
-$orgParent = $pages->get('/tools/organizations/');
-$pressParent = $pages->get('/press/');
+$orgParent = SetupPages::path('/tools/organizations/');
+$pressParent = SetupPages::path('/press/');
 if (!$orgParent->id || !$pressParent->id) throw new WireException('Run schema.php first.');
 
-/** Existing page by name, or a new one; null when it exists and must not be changed. */
-$prepare = static function (Page $parent, string $name, string $template) use ($pages, $update): ?Page {
-	$page = $pages->get("parent=$parent, name=$name, include=all");
-	if ($page->id && !$update) return null;
-	if (!$page->id) {
+/**
+ * Page for an entry of the file: new, or existing (only with --update); null — leave it alone.
+ * Each entry is created once (SetupPages): what the owner deleted in the admin is not created again.
+ */
+$prepare = static function (Page $parent, string $kind, string $name, string $template) use ($pages, $update): ?Page {
+	$page = SetupPages::find("$kind:$name", fn() => $pages->get("parent=$parent, name=$name, include=all"));
+	if ($page instanceof NullPage || ($page && !$update)) return null;
+	if (!$page) {
 		$page = new Page();
 		$page->template = $template;
 		$page->parent = $parent;
@@ -38,13 +42,16 @@ $prepare = static function (Page $parent, string $name, string $template) use ($
 	$page->of(false);
 	return $page;
 };
+$remember = static function (string $kind, string $name, Page $page): void {
+	SetupPages::remember("$kind:$name", $page);
+};
 
 $created = $updated = 0;
 $orgIds = [];
 $sort = 0;
 foreach ($data['organizations'] as $key => [$titleRu, $titleEn, $press, $collab, $featured, $link, $note]) {
-	$org = $prepare($orgParent, $key, 'organization');
-	if (!$org) { $orgIds[$key] = $pages->get("parent=$orgParent, name=$key, include=all")->id; $sort++; continue; }
+	$org = $prepare($orgParent, 'organization', $key, 'organization');
+	if (!$org) { $orgIds[$key] = SetupPages::find("organization:$key", fn() => null)?->id; $sort++; continue; }
 	$isNew = !$org->id;
 	$org->title->setLanguageValue($ru, $titleRu);
 	$org->title->setLanguageValue($en, (string) $titleEn);
@@ -55,12 +62,13 @@ foreach ($data['organizations'] as $key => [$titleRu, $titleEn, $press, $collab,
 	$org->note->setLanguageValue($ru, $note);
 	$org->sort = $sort++;
 	$pages->save($org);
+	$remember('organization', $key, $org);
 	$orgIds[$key] = $org->id;
 	$isNew ? $created++ : $updated++;
 }
 
 foreach ($data['items'] as $key => $item) {
-	$page = $prepare($pressParent, $key, 'press-item');
+	$page = $prepare($pressParent, 'press', $key, 'press-item');
 	if (!$page) continue;
 	$isNew = !$page->id;
 	$page->title->setLanguageValue($ru, $item['title']);
@@ -80,6 +88,7 @@ foreach ($data['items'] as $key => $item) {
 		$page->set("status$en->id", 0);
 	}
 	$pages->save($page);
+	$remember('press', $key, $page);
 	$isNew ? $created++ : $updated++;
 }
 
