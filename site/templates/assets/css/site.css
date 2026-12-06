@@ -508,7 +508,7 @@ button { font: inherit; color: inherit; letter-spacing: inherit; }
 .about { display: grid; gap: var(--s-6); }
 .about__lead {
 	font-family: var(--font-display); font-size: var(--fs-h2); line-height: 1.12; letter-spacing: var(--track-heading);
-	margin-bottom: var(--s-6); max-width: 22ch;
+	margin-bottom: var(--s-6); max-width: 28ch;
 }
 @media (min-width: 1024px) {
 	.about { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); }
