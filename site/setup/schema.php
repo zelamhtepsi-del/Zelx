@@ -395,6 +395,14 @@ function ensurePage(string $parentPath, string $name, string $templateName, arra
 	if (!$parent->id) return new NullPage();
 	$key = rtrim($parentPath, '/') . "/$name/";
 	$page = SetupPages::find($key, fn() => $pages->get("parent=$parent, name=$name, include=all"));
+	if ($page && $page->id && trim((string) $page->getLanguageValue($languages->get('en'), 'title')) === '') {
+		// A fresh install creates pages in the same process that adds English; there the English title
+		// is not stored. The next run (deploy runs schema.php twice) completes it.
+		$page->of(false);
+		$page->title->setLanguageValue($languages->get('en'), $titles[1]);
+		$page->save('title');
+		out("Page ~{$page->path} (English title)");
+	}
 	if ($page) return $page;
 	$page = new Page();
 	$page->template = $templateName;

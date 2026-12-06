@@ -221,6 +221,9 @@ deploy() {
 
 	log "content model (schema.php)"
 	(cd "$release_dir" && "$PHP_BIN" site/setup/schema.php)
+	# Second run: completes what a fresh install cannot store in the process that adds languages
+	# (English titles); on an existing site it prints only "Schema is up to date."
+	(cd "$release_dir" && "$PHP_BIN" site/setup/schema.php)
 	log "press and organisations (seed-press.php, adds only what is missing)"
 	(cd "$release_dir" && "$PHP_BIN" site/setup/seed-press.php)
 	if [ -f "$INCOMING/media.tgz" ]; then
