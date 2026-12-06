@@ -55,6 +55,9 @@ $config->site = [
 	'imageZoomWidth' => 3200,
 	// Catalog page size.
 	'perPage' => 30,
+	// Suggestions for "Автор фото" in the Inbox, in addition to names already used on the site.
+	// Taken from the owner's Yandex Disk folder names, with the owner's approval (December 2026).
+	'photoCredits' => ['Джамиля Ферзиева', 'Магият Гамзаева', 'Мохма', 'Полина'],
 ];
 
 // Visitors get no session cookie: pages stay cacheable and eligible for the back/forward cache.

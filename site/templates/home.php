@@ -18,6 +18,7 @@ $ceramics = $pages->get('/ceramics/');
 $about = $pages->get('/about/');
 $summary = trim((string) $page->get('summary'));
 $orgSelector = 'template=organization, featured=1, sort=sort';
+$pressPage = $pages->get('/press/');
 $press = $pages->find("$orgSelector, is_press=1");
 $collaborations = $pages->find("$orgSelector, is_collaboration=1");
 ?>
@@ -70,7 +71,12 @@ $collaborations = $pages->find("$orgSelector, is_collaboration=1");
 
 <?php foreach (['selectedPress' => $press, 'selectedCollaborations' => $collaborations] as $key => $items): if (!$items->count()) continue; ?>
 <section class="section wrap" aria-labelledby="home-<?= $key ?>">
-	<h2 class="section__title" id="home-<?= $key ?>"><?= Ui::e(Ui::t($key)) ?></h2>
+	<header class="section__head">
+		<h2 class="section__title" id="home-<?= $key ?>"><?= Ui::e(Ui::t($key)) ?></h2>
+<?php if ($key === 'selectedPress' && $pressPage->id && Locale::isAvailable($pressPage, Locale::current())): ?>
+		<a class="section__more" href="<?= $pressPage->url ?>"><?= Ui::e(Ui::t('viewAll')) ?></a>
+<?php endif; ?>
+	</header>
 	<?= View::organizations($items) ?>
 </section>
 <?php endforeach; ?>

@@ -23,6 +23,8 @@ $dateFormat = Locale::current()->isDefault() ? 'd.m.Y' : 'j M Y';
 	$organization = $item->get('organization');
 	$date = (int) $item->getUnformatted('pub_date');
 	$url = trim((string) $item->get('link_url'));
+	$urlEn = trim((string) $item->get('link_url_en'));
+	if ($urlEn !== '' && !Locale::current()->isDefault()) $url = $urlEn;
 	$pdf = Media::visible($item, 'file')[0] ?? null;
 	$cover = $item->primaryImage();
 	$summary = trim((string) $item->get('summary')); ?>

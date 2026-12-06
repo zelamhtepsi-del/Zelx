@@ -46,6 +46,14 @@ $wire->addHookAfter('Pages::saveReady', function (HookEvent $event) {
 	/** @var Page $page */
 	$page = $event->arguments(0);
 	$languages = $event->wire('languages');
+	if ($page->template->name === 'organization') {
+		// Names of publications and partners read the same on both domains: always active in every language,
+		// an empty English name falls back to the original. Visibility on the home page is the "featured" box.
+		foreach ($languages as $language) {
+			if (!$language->isDefault()) $page->set("status$language->id", 1);
+		}
+		return;
+	}
 	foreach ($languages as $language) {
 		if ($language->isDefault() || !$page->get("status$language->id")) continue;
 		if (!$page->template->hasField('title') || in_array($page->template->name, ['admin', 'user', 'role', 'permission', 'language'], true)) continue;
@@ -96,7 +104,18 @@ $wire->addHookAfter('InputfieldImage::getFileActions', function (HookEvent $even
 // 7. Admin: "Где на сайте" panel on top of the content tab, and the Inbox.
 $wire->addHookAfter('ProcessPageEdit::buildFormContent', function (HookEvent $event) {
 	$page = $event->object->getPage();
-	if (!$page instanceof DefaultPage || in_array($page->template->name, ['tools', 'directory', 'tag', 'organizations', 'organization', 'settings', 'inbox'], true)) return;
+	if ($page->template->name === 'inbox') {
+		// "Автор фото": suggest names already used, so the same photographer is spelled the same way.
+		$credit = $event->return->getChildByName('photo_credit');
+		if ($credit) {
+			$options = '';
+			foreach (Admin::creditSuggestions() as $name) $options .= '<option value="' . Ui::e($name) . '">';
+			$credit->attr('list', 'photo-credit-names');
+			$credit->appendMarkup('<datalist id="photo-credit-names">' . $options . '</datalist>');
+		}
+		return;
+	}
+	if (!$page instanceof DefaultPage || in_array($page->template->name, ['tools', 'directory', 'tag', 'organizations', 'organization', 'settings'], true)) return;
 	/** @var InputfieldMarkup $panel */
 	$panel = $event->wire('modules')->get('InputfieldMarkup');
 	$panel->attr('name', '_where_on_site');

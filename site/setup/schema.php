@@ -244,7 +244,8 @@ field('file', 'FieldtypeFile', 'Файл (PDF)', [
 
 // Per-image metadata (custom fields for images).
 field('caption', 'FieldtypeTextLanguage', 'Подпись', ['textformatters' => []]);
-field('credit', 'FieldtypeText', 'Автор фото', ['textformatters' => [], 'columnWidth' => 50]);
+field('credit', 'FieldtypeTextLanguage', 'Автор фото', ['textformatters' => [], 'columnWidth' => 50,
+	'description' => 'Имя, как подписывать фото. На вкладке «Английский» — написание латиницей; если пусто, на .com будет как по-русски.']);
 $layout = field('layout', 'FieldtypeOptions', 'Вариант отображения', [
 	'inputfieldClass' => 'InputfieldSelect', 'required' => 0, 'columnWidth' => 50,
 	'description' => 'Как фото показывается в галерее страницы.',
@@ -271,6 +272,8 @@ field('client', 'FieldtypeText', 'Заказчик', ['columnWidth' => 50, 'text
 field('client_public', 'FieldtypeCheckbox', 'Показывать заказчика на сайте', ['columnWidth' => 50, 'description' => 'Только с разрешения заказчика.']);
 field('pub_date', 'FieldtypeDatetime', 'Дата публикации', ['dateOutputFormat' => 'Y-m-d', 'dateInputFormat' => 'Y-m-d', 'datepicker' => 3, 'columnWidth' => 50]);
 field('link_url', 'FieldtypeURL', 'Внешняя ссылка', ['noRelative' => 1, 'addRoot' => 0, 'columnWidth' => 50]);
+field('link_url_en', 'FieldtypeURL', 'Ссылка на английскую версию', ['noRelative' => 1, 'addRoot' => 0, 'columnWidth' => 50,
+	'description' => 'Если у материала есть версия на английском, на .com ссылка поведёт на неё.']);
 field('email', 'FieldtypeEmail', 'Почта для обращений');
 field('featured', 'FieldtypeCheckbox', 'Показывать на главной', ['columnWidth' => 50]);
 field('is_press', 'FieldtypeCheckbox', 'Пресса (публиковали материал об Асии)', ['columnWidth' => 50]);
@@ -513,7 +516,12 @@ field('new_work_title', 'FieldtypeText', '…или создать новую р
 	'columnWidth' => 50,
 	'description' => 'Напишите название — будет создана работа-черновик, и в неё переедут все фото без своей цели.',
 ]);
-template('field-inbox', 'Поля фото во входящих', ['move_to']);
+field('photo_credit', 'FieldtypeText', 'Автор фото', [
+	'textformatters' => [],
+	'description' => 'Подпишется у всех фото, где автор не указан отдельно. Начните печатать — появятся уже введённые имена.',
+]);
+template('field-inbox', 'Поля фото во входящих', ['move_to', 'credit']);
+context('field-inbox', 'credit', ['description' => 'Если не указан — возьмётся «Автор фото» выше.', 'columnWidth' => 100]);
 context('inbox', 'title', ['collapsed' => Inputfield::collapsedYes]);
 context('field-inbox', 'move_to', ['label' => 'Перенести это фото в…', 'description' => '', 'columnWidth' => 100]);
 $inboxPage = ensurePage('/', 'inbox', 'inbox', ['Входящие фото', 'Inbox']);
@@ -538,12 +546,12 @@ $model = [
 		'client', 'client_public', 'works', 'organizations_ref', 'video', 'video_poster', ...$seo],
 	'archive' => ['summary', 'body', ...$seo],
 	'press' => ['summary', ...$seo],
-	'press-item' => ['organization', 'pub_date', 'link_url', 'file', 'images', 'summary', 'featured'],
+	'press-item' => ['organization', 'pub_date', 'link_url', 'link_url_en', 'file', 'images', 'summary', 'featured'],
 	'about' => ['summary', 'body', 'images', ...$seo],
 	'contact' => ['summary', 'email', ...$seo],
 	'basic-page' => ['body', ...$seo],
 	'organization' => ['is_press', 'is_collaboration', 'logo', 'link_page', 'link_url', 'note', 'featured'],
-	'inbox' => ['move_to', 'new_work_title', 'inbox'],
+	'inbox' => ['move_to', 'new_work_title', 'photo_credit', 'inbox'],
 	'settings' => ['summary', 'og_image', 'email', 'same_as', 'verify_google', 'verify_yandex', 'verify_pinterest', 'metrika_id', 'ga_id'],
 ];
 foreach ($model as $name => $fieldNames) template($name, $templates->get($name)->label, $fieldNames);
@@ -559,7 +567,12 @@ context('press-item', 'summary', ['label' => 'Аннотация']);
 context('press-item', 'images', ['label' => 'Обложка и развороты']);
 context('press-item', 'featured', ['label' => 'Избранная публикация']);
 context('organization', 'title', ['label' => 'Название организации']);
-context('organization', 'featured', ['label' => 'Показывать в блоке «Пресса и сотрудничество» на главной']);
+context('organization', 'featured', ['label' => 'Показывать на главной (блоки «Публикации» и «Сотрудничество»)']);
+context('organization', 'note', ['label' => 'Что было вместе и где это подтверждено', 'description' => 'Для себя: на сайте не показывается.']);
+// Inbox: three settings side by side above the photos (fields are attached by the model above).
+context('inbox', 'move_to', ['columnWidth' => 34]);
+context('inbox', 'new_work_title', ['columnWidth' => 33]);
+context('inbox', 'photo_credit', ['columnWidth' => 33]);
 context('settings', 'summary', ['label' => 'Описание сайта по умолчанию (SEO)']);
 context('settings', 'email', ['label' => 'Почта для обращений']);
 

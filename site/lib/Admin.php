@@ -30,7 +30,15 @@ final class Admin
 				$small = $first->height(64);
 				$thumb = '<img src="' . Ui::e($small->url) . '" alt="" height="32" style="height:32px;width:auto;vertical-align:middle;margin:-6px 8px -4px 0">';
 			}
-			$extra[] = $count ? "$count фото" : 'нет фото';
+			if ($count || $page->template->name !== 'press-item') $extra[] = $count ? "$count фото" : 'нет фото';
+		}
+		if ($page->template->name === 'press-item') {
+			$organization = $page->get('organization');
+			$date = (int) $page->getUnformatted('pub_date');
+			array_unshift($extra, ...array_filter([
+				$organization instanceof Page && $organization->id ? (string) $organization->title : 'издание не указано',
+				$date ? date('Y', $date) : '',
+			]));
 		}
 		if ($page->template->name === 'artwork') {
 			$categories = $page->get('categories')->implode(', ', 'title');
@@ -52,9 +60,11 @@ final class Admin
 	{
 		$pages = wire()->pages;
 		$rows = [];
+		// Items without a page of their own (publications) are shown on their parent's page.
+		$urlPage = $page->template->name === 'press-item' ? $page->parent : $page;
 		foreach (Locale::all() as $language) {
 			$code = strtoupper(Locale::code($language));
-			$url = Locale::absoluteUrl($page, $language);
+			$url = Locale::absoluteUrl($urlPage, $language);
 			$reason = self::hiddenReason($page, $language);
 			$rows[] = '<tr><th style="width:3em">' . $code . '</th><td>'
 				. ($reason === null
@@ -113,6 +123,12 @@ final class Admin
 	{
 		if ($page->isUnpublished()) return 'черновик — нажмите «Опубликовать»';
 		if ($page->isTrash()) return 'страница в корзине';
+		if ($page->template->name === 'press-item') {
+			if (!$language->isDefault() && !$page->get("status$language->id")) {
+				return 'английская версия выключена — включите «Active» для English на вкладке «Настройки»';
+			}
+			return Locale::isAvailable($page->parent, $language) ? null : 'страница «' . $page->parent->title . '» пока не показывается';
+		}
 		if (!$page->viewable($language, false) && !$page->template->filenameExists()) return 'служебная страница, на сайте не выводится';
 		if ($page->template->name === 'works') return 'служебный раздел, работы открываются по своим адресам';
 		if (!$language->isDefault() && !$page->get("status$language->id")) {
@@ -155,6 +171,7 @@ final class Admin
 		if (!$images->count()) return;
 		$default = self::pageValue($inbox->getUnformatted('move_to'));
 		$newTitle = trim((string) $inbox->getUnformatted('new_work_title'));
+		$credit = trim((string) $inbox->getUnformatted('photo_credit'));
 
 		$needsDefault = false;
 		foreach ($images as $image) {
@@ -174,7 +191,7 @@ final class Admin
 			}
 			$target = self::pageValue($image->get('move_to')) ?? $default;
 			if (!$target || !$target->template->hasField('images')) continue;
-			$copy = self::copyImage($image, $target);
+			$copy = self::copyImage($image, $target, $credit);
 			if (!$copy) {
 				$wire->error('Не удалось перенести «' . $image->basename . '» в «' . $target->title . '».');
 				continue;
@@ -185,6 +202,7 @@ final class Admin
 		foreach ($remove as $image) $images->delete($image);
 		$inbox->set('move_to', null);
 		$inbox->set('new_work_title', '');
+		if ($moved) $inbox->set('photo_credit', '');
 		$wire->pages->save($inbox, ['quiet' => true, 'noHooks' => true]);
 
 		foreach ($moved as $id => $count) {
@@ -195,8 +213,11 @@ final class Admin
 		if ($left) $wire->message("Во входящих осталось фото: $left. Выберите для них, куда перенести, и сохраните.");
 	}
 
-	/** Copy one image (file, alt texts per language, credit) to the end of the target's photos. */
-	private static function copyImage(Pageimage $image, Page $target): ?Pageimage
+	/**
+	 * Copy one image (file, alt texts and photographer per language) to the end of the target's photos.
+	 * The photo's own "Автор фото" wins; otherwise $credit (the Inbox-wide one) is used.
+	 */
+	private static function copyImage(Pageimage $image, Page $target, string $credit = ''): ?Pageimage
 	{
 		$target->of(false);
 		$targetImages = $target->getUnformatted('images');
@@ -211,12 +232,46 @@ final class Admin
 		if ($targetImages->count() === $before) return null;
 		/** @var Pageimage $copy */
 		$copy = $targetImages->last();
+		$ownCredit = $image->get('credit');
+		$creditField = wire()->fields->get('credit');
 		foreach (wire()->languages as $language) {
 			$text = (string) $image->description($language);
 			if ($text !== '') $copy->description($language, $text);
 		}
+		if ($creditField) {
+			$value = $copy->get('credit');
+			if (!$value instanceof LanguagesValueInterface) $value = $creditField->type->getBlankValue($target, $creditField);
+			foreach (wire()->languages as $language) {
+				$name = $ownCredit instanceof LanguagesValueInterface ? trim((string) $ownCredit->getLanguageValue($language->id)) : '';
+				if ($name === '' && $language->isDefault()) $name = $credit;
+				if ($name !== '') $value->setLanguageValue($language->id, $name);
+			}
+			$copy->set('credit', $value);
+		}
 		wire()->pages->save($target, 'images');
 		return $copy; // sizes and WebP are built in the background (Media::warm)
+	}
+
+	/** Names for the "Автор фото" suggestions: configured ones plus every credit already used on the site. */
+	public static function creditSuggestions(): array
+	{
+		$names = wire()->config->site['photoCredits'] ?? [];
+		$field = wire()->fields->get('credit');
+		if ($field) {
+			$key = '_' . $field->id;
+			foreach (['images', 'inbox'] as $table) {
+				if (!wire()->fields->get($table)) continue;
+				$query = wire()->database->query("SELECT filedata FROM field_$table WHERE filedata LIKE '%\"$key\"%'");
+				foreach ($query->fetchAll(\PDO::FETCH_COLUMN) as $json) {
+					$value = json_decode((string) $json, true)[$key] ?? '';
+					$name = trim((string) (is_array($value) ? ($value['data'] ?? '') : $value));
+					if ($name !== '') $names[] = $name;
+				}
+			}
+		}
+		$names = array_values(array_unique($names));
+		sort($names, SORT_LOCALE_STRING);
+		return $names;
 	}
 
 	private static function createDraftWork(string $title): Page
