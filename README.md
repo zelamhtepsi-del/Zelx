@@ -5,7 +5,8 @@
 
 Стек: ProcessWire 3.0.261 (PHP 8.2+, MySQL/MariaDB, Apache с `.htaccess`), шаблоны на чистом PHP,
 один CSS и один JS без сборки, шрифты с собственного сервера: текст — Inter Light (OFL), заголовки — Masvol Thin (файл владельца, лицензия
-PERSONAL-USE — нужна коммерческая). Имя в шапке — SVG-контуры Masvol; пересобрать — `bin/build-wordmark.py`.
+PERSONAL-USE — нужна коммерческая). В шапке и на экране загрузки — рамочный логотип владелицы (SVG); пересобрать —
+`bin/build-logo.py` (`pip install potracer numpy pillow`).
 
 ---
 
@@ -135,7 +136,7 @@ site/setup/                  install.php, schema.php, seed-press.php (+ content/
                              SetupPages.php (страницы из скриптов создаются один раз)
 deploy/remote.sh             деплой/откат/бэкап на сервере (запускается из GitHub Actions)
 .github/workflows/           deploy-staging.yml (push в main), staging-ops.yml (откат, бэкап, статус)
-site/templates/assets/logo/  имя-логотип RU/EN (SVG-контуры Masvol)
+site/templates/assets/logo/  логотип в рамке (SVG, собирается bin/build-logo.py)
 ```
 
 ### Изображения
@@ -215,7 +216,8 @@ Composer — только если появится `composer.json`. В рели
 На GitHub `deploy/send-media.sh` скачивает оригиналы через API Диска и готовит веб-мастера
 (`deploy/fetch-media.py`: ориентация, sRGB, длинная сторона ≤ 3000 px) — только если список фото изменился
 (хеш хранится на сервере в `shared/import/initial/.hash`). На сервере `seed-initial.php` создаёт каждую
-страницу один раз; на главной и в «Об авторе» заполняет только пустые поля, один раз.
+страницу один раз; на главной и в «Об авторе» заполняет только пустые поля, один раз. Портрет автора
+(`site/setup/content/about-portrait.jpg`) добавляется в «Об авторе» один раз, если там нет фото.
 
 ### Основной сайт (asiyabareeva.ru и asiyabareeva.com)
 
@@ -230,3 +232,14 @@ Composer — только если появится `composer.json`. В рели
 |---|---|---|
 | Secret | `PROD_DB_PASSWORD` | пароль БД основного сайта (только для первой установки) |
 | Variable (необяз.) | `PROD_DB_NAME` `PROD_DB_USER` `PROD_DEPLOY_PATH` `PROD_ALIAS_PATHS` | по умолчанию `u3755921_asiya`, `u3755921_asiya`, `…/www/asiyabareeva.ru`, `…/www/asiyabareeva.com` |
+
+**Первый запуск** (сайт ставится с нуля: схема, первое наполнение с Диска, пресса, портрет автора;
+правки тестового сайта не переносятся):
+1. Панель REG.RU → MySQL: создать базу и пользователя (`u3755921_asiya` или свои имена в `PROD_DB_NAME`/`PROD_DB_USER`).
+2. GitHub → Settings → Secrets → Actions: `PROD_DB_PASSWORD` — пароль этой базы.
+3. Панель REG.RU → SSL: бесплатный сертификат для `asiyabareeva.com` и `www.asiyabareeva.com`; папка сайта `.com` существует.
+4. Actions → «Deploy main site» → Run workflow → `asiyabareeva.ru`.
+
+**Аналитика и инструменты по доменам** (коды — «Служебное → Настройки сайта»; счётчики работают только на основном сайте):
+`.ru` — Яндекс Метрика и код Яндекс Вебмастера; `.com` — Google Analytics, код Google Search Console и код Pinterest.
+Картинки на `.ru` помечены `data-pin-url`: пин, сохранённый с русской страницы, ведёт на ту же страницу на `.com`.

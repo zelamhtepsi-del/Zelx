@@ -22,15 +22,16 @@ $code = Locale::code($language);
 $home = $pages->get('/');
 $email = trim((string) $settings->get('email'));
 $sameAs = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $settings->get('same_as')) ?: [])));
-$metrikaId = preg_replace('/\D/', '', (string) $settings->get('metrika_id'));
-$gaId = preg_replace('/[^A-Z0-9-]/', '', strtoupper((string) $settings->get('ga_id')));
+// Each domain gets its own analytics: .ru — Yandex Metrika, .com — Google Analytics.
+$metrikaId = $language->isDefault() ? preg_replace('/\D/', '', (string) $settings->get('metrika_id')) : '';
+$gaId = $language->isDefault() ? '' : preg_replace('/[^A-Z0-9-]/', '', strtoupper((string) $settings->get('ga_id')));
 $analytics = Seo::indexable() && !$is404 && ($metrikaId !== '' || $gaId !== '');
 ?><!DOCTYPE html>
 <html lang="<?= $code ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>document.documentElement.classList.add('js')</script>
+<script>(function (d) { d.classList.add('js'); try { if (!sessionStorage.getItem('intro')) { sessionStorage.setItem('intro', '1'); d.classList.add('is-loading'); } } catch (e) {} })(document.documentElement)</script>
 <?= $is404
 	? '<title>' . Ui::e(Ui::t('notFoundTitle') . ' — ' . Ui::t('artistName')) . "</title>\n<meta name=\"robots\" content=\"noindex\">"
 	: Seo::head($page, max(1, $pageNum), $noindex) ?>
@@ -46,6 +47,8 @@ $analytics = Seo::indexable() && !$is404 && ($metrikaId !== '' || $gaId !== '');
 <script src="<?= $version('js/site.js') ?>" defer></script>
 </head>
 <body class="<?= Ui::e($bodyClass) ?>">
+<?php // Loading screen, once per visit (see the head script and .loader in site.css). ?>
+<div class="loader" aria-hidden="true" data-loader><?= View::logo(false) ?></div>
 <a class="skip" href="#main"><?= Ui::e(Ui::t('skipToContent')) ?></a>
 <header class="site-header" data-header>
 	<div class="site-header__inner wrap">

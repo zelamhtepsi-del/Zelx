@@ -86,7 +86,7 @@ final class Admin
 			if ($pages->count("id=1, featured_works=$page")) $add($pages->get('/'), 'Главная — «Избранные работы»');
 		} elseif ($name === 'project') {
 			$add($page->parent, 'Список «' . $page->parent->title . '»');
-			if ($pages->count("id=1, featured_projects=$page")) $add($pages->get('/'), 'Главная — «Проекты»');
+			if ($pages->count("id=1, featured_projects=$page")) $add($pages->get('/'), 'Главная — «Проекты и коллаборации»');
 		} elseif ($name === 'collection') {
 			$add($page->parent, 'Список «' . $page->parent->title . '»');
 			if ($pages->count("id=1, featured_archive=$page")) $add($pages->get('/'), 'Главная — «Архив моды»');

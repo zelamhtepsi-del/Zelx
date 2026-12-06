@@ -49,7 +49,11 @@ final class Seo
 			$tags[] = '<meta name="twitter:card" content="summary_large_image">';
 		}
 
-		foreach (['verify_google' => 'google-site-verification', 'verify_yandex' => 'yandex-verification', 'verify_pinterest' => 'p:domain_verify'] as $field => $name) {
+		// Each domain gets its own tools: .ru — Yandex, .com — Google and Pinterest.
+		$verification = $language->isDefault()
+			? ['verify_yandex' => 'yandex-verification']
+			: ['verify_google' => 'google-site-verification', 'verify_pinterest' => 'p:domain_verify'];
+		foreach ($verification as $field => $name) {
 			$value = trim((string) $settings->get($field));
 			if ($value !== '' && $page->id === 1) $tags[] = '<meta name="' . $name . '" content="' . Ui::e($value) . '">';
 		}

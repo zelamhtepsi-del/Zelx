@@ -22,6 +22,14 @@ final class Ui
 		return $args ? sprintf($text, ...$args) : $text;
 	}
 
+	/** An interface string in a given language (not the current one). */
+	public static function tIn(Language $language, string $key): string
+	{
+		self::$strings ??= require wire()->config->paths->site . 'lang/ui.php';
+		$pair = self::$strings[$key] ?? throw new WireException("Unknown UI string: $key");
+		return $language->isDefault() ? $pair[0] : $pair[1];
+	}
+
 	/** HTML-escape for output. */
 	public static function e(string|int|float|null $value): string
 	{

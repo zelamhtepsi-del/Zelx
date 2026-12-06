@@ -288,14 +288,15 @@ field('same_as', 'FieldtypeTextarea', 'Официальные профили', [
 	'rows' => 4, 'contentType' => FieldtypeTextarea::contentTypeUnknown,
 	'description' => 'Ссылки на официальные профили Асии (Instagram и др.), по одной в строке. Используются в структурированных данных.',
 ]);
+// Each domain gets its own tools: the Russian site (.ru) — Yandex, the English one (.com) — Google and Pinterest.
 foreach ([
-	'verify_google' => 'Код подтверждения Google Search Console',
-	'verify_yandex' => 'Код подтверждения Яндекс Вебмастера',
-	'verify_pinterest' => 'Код подтверждения Pinterest',
-	'metrika_id' => 'ID счётчика Яндекс Метрики',
-	'ga_id' => 'ID Google Analytics (G-…)',
-] as $name => $label) {
-	field($name, 'FieldtypeText', $label, ['columnWidth' => 50, 'pattern' => '[A-Za-z0-9_\-]*']);
+	'verify_google' => ['Код подтверждения Google Search Console', 'Только для английского сайта (.com).'],
+	'verify_yandex' => ['Код подтверждения Яндекс Вебмастера', 'Только для русского сайта (.ru).'],
+	'verify_pinterest' => ['Код подтверждения Pinterest', 'Только для английского сайта (.com). Пины с русского сайта тоже ведут на английскую страницу работы.'],
+	'metrika_id' => ['ID счётчика Яндекс Метрики', 'Считает только русский сайт (.ru).'],
+	'ga_id' => ['ID Google Analytics (G-…)', 'Считает только английский сайт (.com).'],
+] as $name => [$label, $description]) {
+	field($name, 'FieldtypeText', $label, ['columnWidth' => 50, 'pattern' => '[A-Za-z0-9_\-]*', 'description' => $description]);
 }
 
 // ---------------------------------------------------------------------------
@@ -358,8 +359,8 @@ $templateLabels = [
 	'collection' => 'Коллекция / материал архива',
 	'works' => 'Все произведения',
 	'artwork' => 'Произведение',
-	'projects' => 'Проекты',
-	'project' => 'Проект',
+	'projects' => 'Проекты и коллаборации',
+	'project' => 'Проект или коллаборация',
 	'archive' => 'Архив моды',
 	'press' => 'Пресса',
 	'press-item' => 'Публикация',
@@ -445,7 +446,24 @@ foreach ([
 }
 ensurePage('/ceramics/', 'collections', 'collections', ['Коллекции', 'Collections']);
 ensurePage('/', 'works', 'works', ['Произведения', 'Works'], ['hidden' => true]);
-ensurePage('/', 'projects', 'projects', ['Проекты', 'Projects']);
+$projectsPage = ensurePage('/', 'projects', 'projects', ['Проекты и коллаборации', 'Projects & Collaborations']);
+// Projects are collaborations too (works shown in restaurants etc.): rename the section once,
+// and only if its title is still the original default — a title the owner changed stays.
+if ($projectsPage->id && SetupPages::find('rename:projects-collaborations', fn() => null) === null) {
+	$projectsPage->of(false);
+	$renamed = false;
+	foreach ([[$languages->getDefault(), 'Проекты', 'Проекты и коллаборации'], [$languages->get('en'), 'Projects', 'Projects & Collaborations']] as [$lang, $from, $to]) {
+		if (trim((string) $projectsPage->getLanguageValue($lang, 'title')) !== $from) continue;
+		$projectsPage->title->setLanguageValue($lang, $to);
+		$renamed = true;
+	}
+	if ($renamed) {
+		$projectsPage->trackChange('title');
+		$projectsPage->save('title');
+		out('Page ~/projects/ (title: projects and collaborations)');
+	}
+	SetupPages::remember('rename:projects-collaborations', $projectsPage);
+}
 ensurePage('/', 'archive', 'archive', ['Архив', 'Archive']);
 ensurePage('/', 'about', 'about', ['Об авторе', 'About']);
 ensurePage('/', 'press', 'press', ['Пресса', 'Press']);

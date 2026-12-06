@@ -28,16 +28,15 @@ final class View
 	}
 
 	/**
-	 * The artist's name as a logo: SVG outlines of the heading typeface (built by bin/build-wordmark.py),
-	 * inlined so nothing loads and nothing moves. The text stays in the link for screen readers and search.
+	 * The owner's framed logo (SVG built by bin/build-logo.py), the same on both domains, inlined so
+	 * nothing loads and nothing moves. The name in the page's language stays for screen readers and search.
 	 */
-	public static function logo(): string
+	public static function logo(bool $withName = true): string
 	{
-		$code = Locale::code(Locale::current());
-		$file = wire()->config->paths->templates . "assets/logo/name-$code.svg";
-		$name = Ui::e(Ui::t('artistName'));
+		$file = wire()->config->paths->templates . 'assets/logo/logo.svg';
+		$name = $withName ? Ui::e(Ui::t('artistName')) : '';
 		if (!is_file($file)) return $name;
-		return trim((string) file_get_contents($file)) . '<span class="visually-hidden">' . $name . '</span>';
+		return trim((string) file_get_contents($file)) . ($withName ? '<span class="visually-hidden">' . $name . '</span>' : '');
 	}
 
 	/** RU / EN switch: links to the same page on the other host, or its nearest published ancestor. */

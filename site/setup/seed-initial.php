@@ -8,12 +8,12 @@
  *
  * Runs on every deploy and changes nothing the owner has edited: each page is created once
  * (SetupPages registry — what the owner deletes is not created again), and on the home and
- * about pages only empty fields are filled, once. Without the photo folder it does nothing.
+ * about pages only empty fields are filled, once. The author's portrait comes from the repository
+ * (content/about-portrait.jpg); without the photo folder only it is added.
  */
 
 if (PHP_SAPI !== 'cli') exit(1);
 $dir = rtrim((string) ($argv[1] ?? ''), '/');
-if ($dir === '' || !is_dir($dir)) { echo "Initial content: no photo folder, skipped\n"; exit(0); }
 $root = dirname(__DIR__, 2);
 if (!isset($_SERVER['HTTP_HOST'])) $_SERVER['HTTP_HOST'] = 'localhost';
 include "$root/index.php";
@@ -26,6 +26,32 @@ $languages = $wire->languages;
 $ru = $languages->getDefault();
 $en = $languages->get('en');
 $creditField = $wire->fields->get('credit');
+
+// Author's portrait on the about page (kept in the repository, not on the Disk): added once,
+// only when the page has no images; what the owner removes or replaces stays as she left it.
+$about = SetupPages::path('/about/');
+$portraitFile = __DIR__ . '/content/about-portrait.jpg';
+if ($about->id && is_file($portraitFile) && SetupPages::find('initial:about-portrait', fn() => null) === null) {
+	$about->of(false);
+	$images = $about->getUnformatted('images');
+	if (!$images->count()) {
+		$tmpDir = $wire->config->paths->cache . 'seed-initial/';
+		$wire->files->mkdir($tmpDir, true);
+		$tmp = $tmpDir . Media::seoBasename($images, $about, 'jpg');
+		$wire->files->copy($portraitFile, $tmp);
+		$images->add($tmp);
+		$wire->files->unlink($tmp);
+		$portrait = $images->last();
+		Media::normalize($portrait);
+		$portrait->description($ru, 'Асия Бареева');
+		$portrait->description($en, 'Asiya Bareeva');
+		$pages->save($about);
+		echo "Initial content: about portrait added\n";
+	}
+	SetupPages::remember('initial:about-portrait', $about);
+}
+
+if ($dir === '' || !is_dir($dir)) { echo "Initial content: no photo folder, skipped\n"; exit(0); }
 
 $photo = static function (string $key) use ($dir, $data): string {
 	$file = "$dir/$key.jpg";

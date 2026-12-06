@@ -206,6 +206,7 @@ final class Media
 		if ($lazy && !$priority) $img['loading'] = 'lazy';
 		if ($priority) $img['fetchpriority'] = 'high';
 		if (!empty($options['class'])) $img['class'] = $options['class'];
+		$img += self::pinAttributes($options['context'] ?? null);
 		if (!empty($options['zoom'])) {
 			$zoom = $image->width(min($image->width, wire()->config->site['imageZoomWidth']));
 			$img['data-zoom'] = $zoom->webp()->url . $version;
@@ -226,6 +227,23 @@ final class Media
 
 		return '<picture>' . $mobile . '<source type="image/webp" srcset="' . Ui::e(implode(', ', $webp)) . '" sizes="' . Ui::e($sizes) . '">'
 			. '<img' . self::attributes($img) . '></picture>';
+	}
+
+	/**
+	 * Pinterest is an English-speaking audience: a pin saved on the Russian site links to the same page
+	 * on the English domain (when it is published there) and is described by its English title.
+	 * @return array<string,string>
+	 */
+	private static function pinAttributes(?Page $context): array
+	{
+		$current = Locale::current();
+		if (!$context || !$context->id || !$current->isDefault()) return [];
+		$english = Locale::other($current);
+		if (!Locale::isAvailable($context, $english)) return [];
+		$title = trim((string) $context->getLanguageValue($english, 'title'));
+		$attributes = ['data-pin-url' => Locale::absoluteUrl($context, $english)];
+		if ($title !== '') $attributes['data-pin-description'] = $title . ' — ' . Ui::tIn($english, 'artistName');
+		return $attributes;
 	}
 
 	/** JPEG and WebP srcset entries and the <img src> fallback (≤1200 px) of one image. @return array{0:string[],1:string[],2:?Pageimage} */

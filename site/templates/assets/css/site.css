@@ -112,8 +112,9 @@
 	--max: 1920px;
 	--header: 64px;
 	--nav-gap: 24px;
-	--logo-h: 13px;
+	--logo-h: 30px;
 	--logo-scale: 0.8;
+	--loader-w: min(60vw, 360px);
 	--ease: 150ms ease;
 
 	color-scheme: light;
@@ -126,8 +127,11 @@
 		--columns: 12; --gutter: 24px; --margin: 48px; --header: 88px; --section: var(--s-10);
 		--fs-nav: 0.8125rem; --fs-text: 1rem; --fs-lead: 1.375rem;
 		--fs-h3: 1.75rem; --fs-h2: 2.75rem; --fs-h1: 4rem; --fs-display: clamp(4.5rem, 6.6vw, 6.5rem);
-		--nav-gap: 40px; --logo-h: 15px; --logo-scale: 1;
+		--nav-gap: 20px; --logo-h: 40px; --logo-scale: 1;
 	}
+}
+@media (min-width: 1280px) {
+	:root { --nav-gap: 40px; }
 }
 
 /* ---------- Base ---------- */
@@ -250,7 +254,7 @@ button { font: inherit; color: inherit; letter-spacing: inherit; }
 	display: flex; align-items: center; justify-content: space-between; gap: var(--gutter);
 }
 .logo { display: block; flex: none; text-decoration: none; }
-/* The name as SVG outlines: fixed height, width follows the name. */
+/* The framed logo as SVG outlines: fixed height, width follows its proportions. */
 .logo svg { display: block; height: var(--logo-h); width: auto; }
 .site-nav { display: flex; align-items: center; gap: var(--nav-gap); }
 .site-nav__list { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--nav-gap); list-style: none; padding: 0; }
@@ -581,6 +585,42 @@ button { font: inherit; color: inherit; letter-spacing: inherit; }
 	background: var(--paper); border: 0; padding: var(--s-2) 0; cursor: pointer;
 }
 
+/* ---------- Loading screen: once per visit (flag in sessionStorage, set in <head>).
+   Fixed over the page, so nothing below moves (CLS 0). Without JS it never shows.
+   The frame draws itself, the corner ticks come out of the corners and breathe until the page
+   is ready; site.js fades it out. If site.js never runs, the screen fades out by itself. ---------- */
+.loader { display: none; }
+.is-loading .loader {
+	display: grid; place-items: center;
+	position: fixed; inset: 0; z-index: 100;
+	background: var(--paper); color: var(--ink);
+	animation: loader-out 400ms ease 4s forwards;
+	transition: opacity 400ms ease, visibility 0s linear 400ms;
+}
+.is-loading .loader.is-done { opacity: 0; visibility: hidden; }
+.loader svg { display: block; width: var(--loader-w); height: auto; overflow: visible; }
+.loader .lg-frame {
+	stroke-linecap: square; /* closes the corner where the drawn line meets its start */
+	stroke-dasharray: 1; stroke-dashoffset: 1;
+	animation: loader-draw 700ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+.loader .lg-tick {
+	transform: scale(0);
+	animation: loader-tick 450ms cubic-bezier(0.2, 0.8, 0.3, 1.2) forwards, loader-breathe 800ms ease-in-out 1.4s infinite alternate;
+}
+.loader .lg-tick--tl { --dx: -1; --dy: -1; animation-delay: 550ms, 1.4s; }
+.loader .lg-tick--tr { --dx: 1; --dy: -1; animation-delay: 650ms, 1.4s; }
+.loader .lg-tick--br { --dx: 1; --dy: 1; animation-delay: 750ms, 1.4s; }
+.loader .lg-tick--bl { --dx: -1; --dy: 1; animation-delay: 850ms, 1.4s; }
+.loader .lg-text { opacity: 0; animation: loader-fade 500ms ease 300ms forwards; }
+@keyframes loader-draw { 0% { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes loader-tick { from { transform: rotate(-90deg) scale(0); } to { transform: none; } }
+@keyframes loader-breathe { from { transform: none; } to { transform: translate(calc(var(--dx) * 8px), calc(var(--dy) * 8px)); } }
+@keyframes loader-fade { to { opacity: 1; } }
+@keyframes loader-out { to { opacity: 0; visibility: hidden; } }
+
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after { transition-duration: 0s !important; }
+	/* Loading screen: the logo as it is, no movement. */
+	.loader .lg-frame, .loader .lg-tick, .loader .lg-text { animation: none; stroke-dasharray: none; transform: none; opacity: 1; }
 }

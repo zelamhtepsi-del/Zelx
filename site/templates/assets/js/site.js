@@ -2,6 +2,7 @@
  * Asiya Bareeva — progressive enhancement only; every link and page works without this file.
  * 1. Mobile menu. 2. Catalogue filtering without reload (real URLs, history, back/forward).
  * 3. Zoom of artwork photographs in a native <dialog>. 4. Background video with poster.
+ * 5. Loading screen: fades out once the page has loaded (shown at least ~1.4 s, at most 2.5 s).
  */
 (function () {
 	'use strict';
@@ -154,4 +155,23 @@
 		var playing = video.play();
 		if (playing && playing.catch) playing.catch(label);
 	});
+
+	/* 5. Loading screen (once per visit): long enough to see the logo drawn, never longer than 2.5 s. */
+	var loader = document.querySelector('[data-loader]');
+	var root = document.documentElement;
+	if (loader && root.classList.contains('is-loading')) {
+		var quiet = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		var minimum = quiet ? 600 : 1400;
+		var done = false;
+		var hide = function () {
+			if (done) return;
+			done = true;
+			loader.classList.add('is-done');
+			window.setTimeout(function () { root.classList.remove('is-loading'); loader.remove(); }, quiet ? 0 : 400);
+		};
+		var elapsed = function () { return window.performance && performance.now ? performance.now() : 0; };
+		var ready = function () { window.setTimeout(hide, Math.max(0, minimum - elapsed())); };
+		if (document.readyState === 'complete') ready(); else window.addEventListener('load', ready);
+		window.setTimeout(hide, Math.max(0, 2500 - elapsed()));
+	}
 })();
