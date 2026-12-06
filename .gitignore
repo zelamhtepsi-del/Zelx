@@ -1,0 +1,17 @@
+# ProcessWire core is fetched at a pinned version by bin/fetch-core.sh
+/wire/
+/install.php
+/htaccess.txt
+/site-blank/
+
+# Runtime data: uploaded files, cache, sessions, logs, backups
+/site/assets/
+
+# Secrets and per-environment settings
+/site/config-local.php
+
+# Local tooling
+/node_modules/
+/tests/output/
+.DS_Store
+/index.php
