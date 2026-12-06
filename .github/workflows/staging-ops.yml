@@ -1,0 +1,87 @@
+# Manual operations on the test site: Actions → «Test site: rollback, backup, status» → Run workflow.
+#   status            releases on the server, the live one, backups, disk use
+#   backup            database dump now
+#   backup-with-files database dump + all uploaded files (site/assets/files)
+#   rollback          switch to an earlier release (empty "release" = the previous one);
+#                     with "db_backup" also restores that database dump (a safety dump is taken first)
+name: "Test site: rollback, backup, status"
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [status, backup, backup-with-files, rollback]
+        default: status
+      release:
+        description: "rollback: release id (see status). Empty = previous release"
+        required: false
+        default: ""
+      db_backup:
+        description: "rollback: also restore the database from this backup id (see status). Empty = keep the database"
+        required: false
+        default: ""
+
+concurrency:
+  group: staging-server
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SSH_HOST: ${{ vars.SSH_HOST || '37.140.192.158' }}
+  SSH_USER: ${{ vars.SSH_USER || 'u3755921' }}
+  SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+  DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/var/www/u3755921/data/www/test.asiyabareeva.ru' }}
+  PHP_BIN: ${{ vars.PHP_BIN || 'php83' }}
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: SSH (pinned host key)
+        uses: ./.github/actions/staging-ssh
+        with:
+          private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known-hosts: ${{ vars.SSH_KNOWN_HOSTS }}
+          host: ${{ env.SSH_HOST }}
+          user: ${{ env.SSH_USER }}
+          port: ${{ env.SSH_PORT }}
+
+      - name: Run
+        env:
+          ACTION: ${{ inputs.action }}
+          RELEASE: ${{ inputs.release }}
+          DB_BACKUP: ${{ inputs.db_backup }}
+        run: |
+          for value in "$RELEASE" "$DB_BACKUP"; do
+            [[ "$value" =~ ^[A-Za-z0-9._-]*$ ]] || { echo "::error::Bad id: $value"; exit 1; }
+          done
+          case "$ACTION" in
+            status) args=(status) ;;
+            backup) args=(backup) ;;
+            backup-with-files) args=(backup --files) ;;
+            rollback)
+              args=(rollback)
+              [ -n "$RELEASE" ] && args+=("$RELEASE")
+              [ -n "$DB_BACKUP" ] && args+=(--db "$DB_BACKUP") ;;
+            *) echo "::error::Unknown action"; exit 1 ;;
+          esac
+          DEPLOY_BASE="$(dirname "$(dirname "$DEPLOY_PATH")")/deploy/$(basename "$DEPLOY_PATH")"
+          {
+            for name in DEPLOY_PATH DEPLOY_BASE PHP_BIN; do printf 'export %s=%q\n' "$name" "${!name}"; done
+            echo 'export SITE_ENV=staging'
+            echo '{'
+            cat deploy/remote.sh
+            echo '}'
+          } | ssh staging "bash -s -- ${args[*]}"
+
+      - name: Clean up
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

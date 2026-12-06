@@ -1,0 +1,10 @@
+# Not part of a release (see .github/workflows/deploy-staging.yml: git archive)
+/.github export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/bin export-ignore
+/deploy export-ignore
+/tests export-ignore
+/README.md export-ignore
+/CLAUDE.md export-ignore
+/site/config-local.example.php export-ignore

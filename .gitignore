@@ -1,17 +1,67 @@
 # ProcessWire core is fetched at a pinned version by bin/fetch-core.sh
 /wire/
+/index.php
 /install.php
 /htaccess.txt
 /site-blank/
+/vendor/
 
 # Runtime data: uploaded files, cache, sessions, logs, backups
 /site/assets/
+/backups/
+*.sql
+*.sql.gz
+!/site/install/install.sql
 
-# Secrets and per-environment settings
+# Secrets and per-environment settings (passwords live only in GitHub Secrets and on the server)
 /site/config-local.php
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+id_rsa*
+id_ed25519*
+id_ecdsa*
+known_hosts
+.htpasswd
+.my.cnf
+auth.json
+
+# Media originals stay on Yandex Disk: only web masters are uploaded, through the CMS
+/originals/
+/media/
+*.heic
+*.HEIC
+*.dng
+*.DNG
+*.cr2
+*.CR2
+*.cr3
+*.CR3
+*.nef
+*.NEF
+*.arw
+*.ARW
+*.raf
+*.RAF
+*.psd
+*.psb
+*.tif
+*.tiff
+*.TIF
+*.mov
+*.MOV
+*.mp4
+*.MP4
+*.zip
+*.tgz
+*.tar.gz
 
 # Local tooling
 /node_modules/
 /tests/output/
 .DS_Store
-/index.php
+Thumbs.db

@@ -1,0 +1,175 @@
+# Deploys the closed test site (test.asiyabareeva.ru) on every push to main, or by hand.
+# The main domains (.ru/.com) are not touched: remote.sh refuses them unless SITE_ENV=production.
+#
+# Secrets (Settings → Secrets and variables → Actions → Secrets):
+#   SSH_PRIVATE_KEY        deploy key (ED25519), already added
+#   DB_PASSWORD            password of the test database (used only for the first install)
+#   ADMIN_PASSWORD         superuser password, 12+ characters (only for the first install)
+#   STAGING_AUTH_PASSWORD  password of the closed test site (Basic auth)
+# Variables (… → Variables):
+#   SSH_KNOWN_HOSTS        required: the server's host key line(s) (ssh-keygen -F 37.140.192.158)
+#   ADMIN_EMAIL            required for the first install
+#   others are optional: the defaults below are the values given for this hosting.
+name: Deploy test site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: staging-server
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SSH_HOST: ${{ vars.SSH_HOST || '37.140.192.158' }}
+  SSH_USER: ${{ vars.SSH_USER || 'u3755921' }}
+  SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+  DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/var/www/u3755921/data/www/test.asiyabareeva.ru' }}
+  PHP_BIN: ${{ vars.PHP_BIN || 'php83' }}
+  STAGING_HOST: ${{ vars.STAGING_HOST || 'test.asiyabareeva.ru' }}
+  STAGING_HOST_EN: ${{ vars.STAGING_HOST_EN || 'test-en.asiyabareeva.ru' }}
+  STAGING_AUTH_USER: ${{ vars.STAGING_AUTH_USER || 'preview' }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check settings
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
+          STAGING_AUTH_PASSWORD: ${{ secrets.STAGING_AUTH_PASSWORD }}
+        run: |
+          missing=()
+          [ -n "$SSH_PRIVATE_KEY" ] || missing+=("secret SSH_PRIVATE_KEY")
+          [ -n "$SSH_KNOWN_HOSTS" ] || missing+=("variable SSH_KNOWN_HOSTS")
+          [ -n "$STAGING_AUTH_PASSWORD" ] || missing+=("secret STAGING_AUTH_PASSWORD")
+          if [ ${#missing[@]} -gt 0 ]; then
+            printf '::error::Not configured: %s\n' "${missing[@]}"
+            exit 1
+          fi
+          case "$DEPLOY_PATH" in
+            */asiyabareeva.ru|*/asiyabareeva.com|*/www.*) echo "::error::DEPLOY_PATH points to a main domain"; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Lint
+        run: |
+          git ls-files -z '*.php' | xargs -0 -n1 php -l > /dev/null
+          node --check site/templates/assets/js/site.js
+          bash -n deploy/remote.sh bin/fetch-core.sh
+
+      - name: ProcessWire core (pinned tag and commit)
+        run: bin/fetch-core.sh
+
+      - name: Composer dependencies
+        run: |
+          if [ -f composer.json ]; then
+            composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-progress
+          else
+            echo "No composer.json: nothing to install"
+          fi
+
+      - name: Build release
+        id: build
+        run: |
+          id="$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}"
+          git archive --format=tar -o release.tar HEAD        # tracked files minus export-ignore
+          echo "$GITHUB_SHA" > REVISION
+          extra=(wire index.php REVISION)
+          [ -d vendor ] && extra+=(vendor)
+          tar -rf release.tar "${extra[@]}"
+          gzip -9 release.tar
+          if tar -tzf release.tar.gz | grep -E '^site/(assets/|config-local\.php$)|\.(sql\.gz|pem|key)$|(^|/)\.env'; then
+            echo "::error::Runtime data or secrets in the release"; exit 1
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Release $id: $(du -h release.tar.gz | cut -f1)"
+
+      - name: SSH (pinned host key)
+        uses: ./.github/actions/staging-ssh
+        with:
+          private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known-hosts: ${{ vars.SSH_KNOWN_HOSTS }}
+          host: ${{ env.SSH_HOST }}
+          user: ${{ env.SSH_USER }}
+          port: ${{ env.SSH_PORT }}
+
+      - name: Upload
+        run: |
+          base="$(dirname "$(dirname "$DEPLOY_PATH")")/deploy/$(basename "$DEPLOY_PATH")"
+          echo "DEPLOY_BASE=$base" >> "$GITHUB_ENV"
+          ssh staging "mkdir -p '$base/incoming' && chmod 700 '$base/incoming' && cat > '$base/incoming/release.tgz'" < release.tar.gz
+
+      - name: Back up, migrate, switch
+        env:
+          DB_HOST: ${{ vars.DB_HOST || '127.0.0.1' }}
+          DB_PORT: ${{ vars.DB_PORT || '3306' }}
+          DB_NAME: ${{ vars.DB_NAME || 'u3755921_asiya_test' }}
+          DB_USER: ${{ vars.DB_USER || 'u3755921_asiya_test' }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          ADMIN_USER: ${{ vars.ADMIN_USER || 'asiya-admin' }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+          ADMIN_PATH: ${{ vars.ADMIN_PATH || 'studio' }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          STAGING_AUTH_PASSWORD: ${{ secrets.STAGING_AUTH_PASSWORD }}
+          KEEP_RELEASES: ${{ vars.KEEP_RELEASES || '5' }}
+          KEEP_BACKUPS: ${{ vars.KEEP_BACKUPS || '15' }}
+        run: |
+          if command -v htpasswd > /dev/null; then
+            AUTH_HTPASSWD="$(printf '%s' "$STAGING_AUTH_PASSWORD" | htpasswd -niB "$STAGING_AUTH_USER")"
+          else
+            AUTH_HTPASSWD="$STAGING_AUTH_USER:$(printf '%s' "$STAGING_AUTH_PASSWORD" | openssl passwd -apr1 -stdin)"
+          fi
+          # Settings and passwords travel inside the SSH channel (stdin), never on a command line.
+          {
+            for name in DEPLOY_PATH DEPLOY_BASE PHP_BIN KEEP_RELEASES KEEP_BACKUPS DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD \
+                        ADMIN_USER ADMIN_EMAIL ADMIN_PATH ADMIN_PASSWORD AUTH_HTPASSWD; do
+              printf 'export %s=%q\n' "$name" "${!name}"
+            done
+            printf 'export SITE_ENV=staging HOST_RU=%q HOST_EN=%q SITE_SCHEME=https\n' "$STAGING_HOST" "$STAGING_HOST_EN"
+            echo '{'
+            cat deploy/remote.sh
+            echo '}'
+          } | ssh staging "bash -s -- deploy '${{ steps.build.outputs.id }}'"
+
+      - name: Check the test site
+        env:
+          STAGING_AUTH_PASSWORD: ${{ secrets.STAGING_AUTH_PASSWORD }}
+        run: |
+          url="https://$STAGING_HOST"
+          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$@"; }
+          esc() { local v="${1//\\/\\\\}"; printf '%s' "${v//\"/\\\"}"; }
+          (umask 077; printf 'user = "%s:%s"\n' "$(esc "$STAGING_AUTH_USER")" "$(esc "$STAGING_AUTH_PASSWORD")" > auth.curlrc)
+          fail=0
+          for attempt in 1 2 3; do
+            anon="$(code "$url/")"; home="$(code -K auth.curlrc "$url/")"
+            [ "$anon" = 401 ] && [ "$home" = 200 ] && break
+            sleep 10
+          done
+          echo "without password: $anon (expected 401)"; [ "$anon" = 401 ] || fail=1
+          echo "with password:    $home (expected 200)"; [ "$home" = 200 ] || fail=1
+          robots="$(curl -s --max-time 30 -K auth.curlrc "$url/robots.txt")"
+          echo "$robots" | grep -qx 'Disallow: /' && echo "robots.txt: Disallow: /" || { echo "robots.txt: no 'Disallow: /'"; fail=1; }
+          curl -s -o /dev/null -D - --max-time 30 -K auth.curlrc "$url/" | grep -qi '^x-robots-tag: .*noindex' \
+            && echo "X-Robots-Tag: noindex" || { echo "X-Robots-Tag: missing"; fail=1; }
+          http="$(code "http://$STAGING_HOST/")"
+          [ "$http" = 301 ] || [ "$http" = 302 ] || [ "$http" = 308 ] \
+            || echo "::warning::http://$STAGING_HOST/ answers $http, not a redirect to https: turn on the HTTP→HTTPS redirect for this site in the hosting panel"
+          rm -f auth.curlrc
+          if [ "$fail" = 1 ]; then
+            echo "::error::Test site check failed. To go back: Actions → "Test site: rollback, backup, status" → rollback"
+            exit 1
+          fi
+
+      - name: Clean up
+        if: always()
+        run: rm -rf ~/.ssh/deploy_key auth.curlrc release.tar.gz
