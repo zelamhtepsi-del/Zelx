@@ -16,5 +16,9 @@ $summary = trim((string) $page->get('summary'));
 <?php if ($summary !== ''): ?>
 	<p class="contact__text"><?= nl2br(Ui::e($summary)) ?></p>
 <?php endif; ?>
+<?php if ($email !== ''): ?>
 	<p class="contact__email"><a href="mailto:<?= Ui::e($email) ?>"><?= Ui::e($email) ?></a></p>
+<?php else: ?>
+	<p class="empty"><?= Ui::e(Ui::t('contactEmpty')) ?></p>
+<?php endif; ?>
 </div>

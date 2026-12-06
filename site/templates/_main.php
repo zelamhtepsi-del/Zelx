@@ -38,6 +38,7 @@ $analytics = Seo::indexable() && !$is404 && ($metrikaId !== '' || $gaId !== '');
 <?php // Both scripts appear on every page (RU/EN switch, names of publications): preload both, so no text reflows. ?>
 <link rel="preload" href="<?= $assets ?>fonts/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="<?= $assets ?>fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= $assets ?>fonts/masvol-thin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= $version('css/site.css') ?>">
 <meta name="theme-color" content="#FDFFFC">
 <?= $is404 ? '' : Seo::jsonLd($page) ?>

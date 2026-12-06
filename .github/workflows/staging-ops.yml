@@ -1,14 +1,18 @@
-# Manual operations on the test site: Actions → «Test site: rollback, backup, status» → Run workflow.
+# Manual operations on the test or the main site: Actions → «Site: rollback, backup, status» → Run workflow.
 #   status            releases on the server, the live one, backups, disk use
 #   backup            database dump now
 #   backup-with-files database dump + all uploaded files (site/assets/files)
 #   rollback          switch to an earlier release (empty "release" = the previous one);
 #                     with "db_backup" also restores that database dump (a safety dump is taken first)
-name: "Test site: rollback, backup, status"
+name: "Site: rollback, backup, status"
 
 on:
   workflow_dispatch:
     inputs:
+      site:
+        type: choice
+        options: [test, production]
+        default: test
       action:
         type: choice
         options: [status, backup, backup-with-files, rollback]
@@ -33,7 +37,8 @@ env:
   SSH_HOST: ${{ vars.SSH_HOST || '37.140.192.158' }}
   SSH_USER: ${{ vars.SSH_USER || 'u3755921' }}
   SSH_PORT: ${{ vars.SSH_PORT || '22' }}
-  DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/var/www/u3755921/data/www/test.asiyabareeva.ru' }}
+  DEPLOY_PATH: ${{ inputs.site == 'production' && (vars.PROD_DEPLOY_PATH || '/var/www/u3755921/data/www/asiyabareeva.ru') || (vars.DEPLOY_PATH || '/var/www/u3755921/data/www/test.asiyabareeva.ru') }}
+  SITE_ENV: ${{ inputs.site == 'production' && 'production' || 'staging' }}
   PHP_BIN: ${{ vars.PHP_BIN || 'php83' }}
 
 jobs:
@@ -76,7 +81,7 @@ jobs:
           DEPLOY_BASE="$(dirname "$(dirname "$DEPLOY_PATH")")/deploy/$(basename "$DEPLOY_PATH")"
           {
             for name in DEPLOY_PATH DEPLOY_BASE PHP_BIN; do printf 'export %s=%q\n' "$name" "${!name}"; done
-            echo 'export SITE_ENV=staging'
+            printf 'export SITE_ENV=%q\n' "$SITE_ENV"
             echo '{'
             cat deploy/remote.sh
             echo '}'

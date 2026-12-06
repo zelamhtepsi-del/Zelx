@@ -2,7 +2,7 @@
 
 namespace ProcessWire;
 
-/** Contact page: public once a contact email is set (here or in site settings). */
+/** Contact page: email from this page or from site settings. */
 class ContactPage extends DefaultPage
 {
 	public function email(): string
@@ -11,7 +11,8 @@ class ContactPage extends DefaultPage
 		return $email !== '' ? $email : trim((string) Ui::settings()->get('email'));
 	}
 
-	public function hasPublicContent(?Language $language = null): bool
+	/** Always in the menu (brief: every section is reachable); indexed once an email is set. */
+	public function isIndexable(): bool
 	{
 		return $this->email() !== '';
 	}

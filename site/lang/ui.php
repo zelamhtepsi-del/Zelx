@@ -63,4 +63,13 @@ return [
 	'featuredWorks' => ['Избранные работы', 'Selected works'],
 	'featuredProjects' => ['Проекты', 'Projects'],
 	'featuredArchive' => ['Архив моды', 'Fashion archive'],
+	'aboutMore' => ['Об авторе', 'About the artist'],
+	'pressAndRelations' => ['Пресса и сотрудничество', 'Press and collaborations'],
+	'allPress' => ['Все публикации', 'All press'],
+	'relation_press' => ['Публикации', 'Press'],
+	'relation_collaboration' => ['Коллаборации', 'Collaborations'],
+	'relation_gallery' => ['Галереи и шоурумы', 'Galleries and showrooms'],
+	'relation_event' => ['Выставки и мероприятия', 'Exhibitions and events'],
+	'archiveEmpty' => ['Архив пополняется.', 'The archive is being added.'],
+	'contactEmpty' => ['Контакты скоро появятся здесь.', 'Contact details will appear here soon.'],
 ];

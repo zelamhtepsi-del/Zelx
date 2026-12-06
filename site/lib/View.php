@@ -28,7 +28,7 @@ final class View
 	}
 
 	/**
-	 * The artist's name as a logo: SVG outlines of the Forum typeface (built by bin/build-wordmark.py),
+	 * The artist's name as a logo: SVG outlines of the heading typeface (built by bin/build-wordmark.py),
 	 * inlined so nothing loads and nothing moves. The text stays in the link for screen readers and search.
 	 */
 	public static function logo(): string
@@ -213,6 +213,70 @@ final class View
 			. '</div>';
 	}
 
+	/**
+	 * Home cover: the looping video when one is uploaded, otherwise the poster photograph
+	 * (with its own vertical frame on phones). Natural proportions, capped to the viewport.
+	 */
+	public static function hero(Page $page): string
+	{
+		$video = self::video($page, 'video', 'video_poster', 'video_mobile', 'video_poster_mobile', true);
+		if ($video !== '') return $video;
+		$poster = Media::visible($page, 'video_poster')[0] ?? null;
+		if (!$poster) return '';
+		return Media::picture($poster, '100vw', [
+			'priority' => true,
+			'class' => 'hero__image',
+			'alt' => Media::alt($poster),
+			'mobile' => Media::visible($page, 'video_poster_mobile')[0] ?? null,
+		]);
+	}
+
+	/**
+	 * Editorial sequence of works or projects: large photographs in their own proportions,
+	 * placed asymmetrically on the 12-column grid by position (see .feature in site.css).
+	 */
+	public static function features(PageArray $items, string $modifier = 'works', int $priorityCount = 0): string
+	{
+		$out = [];
+		$i = 0;
+		foreach ($items as $item) {
+			$image = $item instanceof DefaultPage ? $item->primaryImage() : null;
+			if (!$image) continue;
+			$media = Media::picture($image, '(min-width: 1024px) 58vw, 100vw', [
+				'context' => $item, 'alt' => Media::alt($image, $item), 'priority' => $i++ < $priorityCount,
+			]);
+			$meta = self::metaLine($item);
+			$out[] = '<li class="feature__item"><a class="feature__link" href="' . Ui::e($item->url) . '">'
+				. '<span class="feature__media">' . $media . '</span>'
+				. '<span class="feature__caption"><span class="feature__title">' . Ui::e((string) $item->title) . '</span>'
+				. ($meta !== '' ? '<span class="feature__meta">' . Ui::e($meta) . '</span>' : '')
+				. '</span></a></li>';
+		}
+		return $out ? '<ul class="feature feature--' . $modifier . '" role="list">' . implode('', $out) . '</ul>' : '';
+	}
+
+	/** Kinds of relation in display order (option values of the organization's "relation" field). */
+	public const RELATIONS = ['press', 'collaboration', 'gallery', 'event'];
+
+	/** Organisations grouped by relation: one row per kind, label on the left, logos on the right. */
+	public static function organizationGroups(PageArray $items): string
+	{
+		$groups = [];
+		foreach (self::RELATIONS as $key) $groups[$key] = new PageArray();
+		foreach ($items as $org) {
+			$relation = $org->get('relation');
+			$value = $relation instanceof SelectableOptionArray && $relation->count() ? (string) $relation->first()->value : 'press';
+			($groups[$value] ?? $groups['press'])->add($org);
+		}
+		$rows = '';
+		foreach ($groups as $key => $orgs) {
+			if (!$orgs->count()) continue;
+			$rows .= '<div class="relations__row"><h3 class="relations__label">' . Ui::e(Ui::t('relation_' . $key)) . '</h3>'
+				. self::organizations($orgs) . '</div>';
+		}
+		return $rows !== '' ? '<div class="relations">' . $rows . '</div>' : '';
+	}
+
 	/** Rich text from the editor (already sanitised by the field's settings). */
 	public static function body(Page $page, string $field = 'body'): string
 	{
@@ -229,8 +293,9 @@ final class View
 			$name = Ui::e((string) $org->title);
 			$inner = $name;
 			if ($logo) {
-				$size = ($logo->width > 0 && $logo->height > 0) ? ' width="' . (int) round(32 * $logo->width / $logo->height) . '" height="32"' : ' height="32"';
-				$inner = '<img src="' . Ui::e($logo->url) . '" alt="' . $name . '"' . $size . ' loading="lazy" decoding="async">';
+				[$width, $height] = self::logoBox($logo);
+				$inner = '<img src="' . Ui::e($logo->url) . '" alt="' . $name . '" width="' . $width . '" height="' . $height
+					. '" style="--h:' . $height . 'px" loading="lazy" decoding="async">';
 			}
 			$href = '';
 			$linkPage = $org->get('link_page');
@@ -239,6 +304,24 @@ final class View
 			$out[] = '<li class="orgs__item">' . ($href !== '' ? '<a href="' . Ui::e($href) . '">' . $inner . '</a>' : $inner) . '</li>';
 		}
 		return $out ? '<ul class="orgs" role="list">' . implode('', $out) . '</ul>' : '';
+	}
+
+	/**
+	 * Optically even logos: equal height makes wide wordmarks look huge and square marks tiny,
+	 * so the height follows the proportions (30 px at 3:1, taller for compact marks, lower for long ones).
+	 * @return array{0:int,1:int}
+	 */
+	private static function logoBox(Pagefile $logo): array
+	{
+		$w = $logo instanceof Pageimage ? (int) $logo->width : 0;
+		$h = $logo instanceof Pageimage ? (int) $logo->height : 0;
+		if (($w < 1 || $h < 1) && strtolower($logo->ext) === 'svg') {
+			$svg = (string) @file_get_contents($logo->filename, false, null, 0, 4096);
+			if (preg_match('/viewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/', $svg, $m)) [$w, $h] = [(float) $m[1], (float) $m[2]];
+		}
+		$ratio = ($w > 0 && $h > 0) ? $w / $h : 3.0;
+		$height = (int) round(max(16, min(48, 30 * (3 / $ratio) ** 0.45)));
+		return [(int) round($height * $ratio), $height];
 	}
 
 	/** Only items that exist in the current language (drafts and untranslated pages are skipped). */

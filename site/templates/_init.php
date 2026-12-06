@@ -14,7 +14,7 @@
 
 $language = Locale::current();
 $pageNum = (int) $input->pageNum;
-$noindex = false;
+$noindex = $page instanceof DefaultPage && !$page->isIndexable();
 $bodyClass = 'tpl-' . $page->template->name;
 
 ob_start();

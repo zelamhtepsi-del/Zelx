@@ -65,7 +65,7 @@ jobs:
         run: |
           git ls-files -z '*.php' | xargs -0 -n1 php -l > /dev/null
           node --check site/templates/assets/js/site.js
-          bash -n deploy/remote.sh bin/fetch-core.sh
+          bash -n deploy/remote.sh deploy/send-media.sh bin/fetch-core.sh
 
       - name: ProcessWire core (pinned tag and commit)
         run: bin/fetch-core.sh
@@ -108,6 +108,9 @@ jobs:
           base="$(dirname "$(dirname "$DEPLOY_PATH")")/deploy/$(basename "$DEPLOY_PATH")"
           echo "DEPLOY_BASE=$base" >> "$GITHUB_ENV"
           ssh staging "mkdir -p '$base/incoming' && chmod 700 '$base/incoming' && cat > '$base/incoming/release.tgz'" < release.tar.gz
+
+      - name: Photos for the first fill (only when the list changed)
+        run: deploy/send-media.sh staging "$DEPLOY_BASE"
 
       - name: Back up, migrate, switch
         env:
@@ -172,4 +175,4 @@ jobs:
 
       - name: Clean up
         if: always()
-        run: rm -rf ~/.ssh/deploy_key auth.curlrc release.tar.gz
+        run: rm -rf ~/.ssh/deploy_key auth.curlrc release.tar.gz media media.tgz initial.json

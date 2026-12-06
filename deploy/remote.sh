@@ -21,6 +21,10 @@
 #   DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD (first install)
 #   ADMIN_USER ADMIN_EMAIL ADMIN_PATH ADMIN_PASSWORD (first install)
 #   AUTH_HTPASSWD (htpasswd line for the closed test site; empty = no password protection)
+#   ALIAS_PATHS (production: other docroots, e.g. the .com site folder, linked to the same release)
+#
+# incoming/media.tgz (optional): photos for the first fill (deploy/fetch-media.py), unpacked into
+# $SHARED/import/initial and imported once by site/setup/seed-initial.php.
 set -euo pipefail
 umask 022
 
@@ -125,6 +129,25 @@ switch_to() {
 	log "live release: $release"
 }
 
+# Production: another site folder of the hosting panel (e.g. asiyabareeva.com) serves the same release.
+link_aliases() {
+	[ "$SITE_ENV" = production ] || return 0
+	local alias
+	for alias in ${ALIAS_PATHS:-}; do
+		alias="${alias%/}"
+		[ "$alias" = "$DEPLOY_PATH" ] && continue
+		if [ -L "$alias" ] && [ "$(readlink "$alias")" = "$DEPLOY_PATH" ]; then continue; fi
+		if [ -e "$alias" ] && [ ! -L "$alias" ]; then
+			local keep="$BASE/backups/original-$(basename "$alias")-$(date '+%Y%m%d-%H%M%S')"
+			mv "$alias" "$keep"
+			log "kept the original folder of $(basename "$alias") as ${keep#$BASE/}"
+		fi
+		ln -sfn "$DEPLOY_PATH" "$alias.next"
+		mv -T "$alias.next" "$alias"
+		log "$(basename "$alias") -> $(basename "$DEPLOY_PATH")"
+	done
+}
+
 staging_htaccess() {
 	local file="$1/.htaccess"
 	if [ -n "${AUTH_HTPASSWD:-}" ]; then
@@ -200,8 +223,21 @@ deploy() {
 	(cd "$release_dir" && "$PHP_BIN" site/setup/schema.php)
 	log "press and organisations (seed-press.php, adds only what is missing)"
 	(cd "$release_dir" && "$PHP_BIN" site/setup/seed-press.php)
+	if [ -f "$INCOMING/media.tgz" ]; then
+		rm -rf "$SHARED/import/initial.tmp"
+		mkdir -p "$SHARED/import/initial.tmp"
+		tar -xzf "$INCOMING/media.tgz" -C "$SHARED/import/initial.tmp"
+		rm -rf "$SHARED/import/initial" "$INCOMING/media.tgz"
+		mv "$SHARED/import/initial.tmp" "$SHARED/import/initial"
+		chmod -R go-rwx "$SHARED/import"
+	fi
+	log "first fill (seed-initial.php, creates each page once)"
+	(cd "$release_dir" && "$PHP_BIN" site/setup/seed-initial.php "$SHARED/import/initial")
 
 	switch_to "$id"
+	link_aliases
+	log "image sizes for new photos (the rest is done in the background)"
+	(cd "$release_dir" && timeout 600 "$PHP_BIN" site/setup/warm-images.php 540) || log "image sizes: continuing in the background"
 	[ -n "$previous" ] && log "previous release: $previous (rollback: remote.sh rollback $previous)"
 	prune "$KEEP_RELEASES" "$BASE/releases" "$id"
 	prune "$KEEP_BACKUPS" "$BASE/backups"

@@ -111,7 +111,7 @@ final class Seo
 		$items = $pages->find('template=home|ceramics|category|collections|collection|artwork|projects|project|archive|press|about|contact|basic-page, include=hidden, sort=path');
 		$out = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'];
 		foreach ($items as $page) {
-			if (!Locale::isAvailable($page, $language)) continue;
+			if (!Locale::isAvailable($page, $language) || ($page instanceof DefaultPage && !$page->isIndexable())) continue;
 			$out[] = '<url><loc>' . Ui::e(Locale::absoluteUrl($page, $language)) . '</loc><lastmod>' . date('Y-m-d', $page->modified) . '</lastmod>';
 			$alternates = Locale::alternates($page);
 			if (count($alternates) > 1) {

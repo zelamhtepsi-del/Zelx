@@ -30,10 +30,12 @@ $partners = $page->template->hasField('organizations_ref') ? $page->get('organiz
 	<header class="entry__head">
 		<nav class="crumbs" aria-label="breadcrumbs"><a href="<?= $page->parent->url ?>"><?= Ui::e((string) $page->parent->title) ?></a></nav>
 		<h1 class="entry__title"><?= Ui::e((string) $page->title) ?></h1>
+		<div class="entry__aside">
 <?php if ($summary !== ''): ?>
-		<p class="entry__summary"><?= Ui::e($summary) ?></p>
+			<p class="entry__summary"><?= Ui::e($summary) ?></p>
 <?php endif; ?>
-		<?= View::facts($facts) ?>
+			<?= View::facts($facts) ?>
+		</div>
 	</header>
 	<?= View::video($page, 'video', 'video_poster', '', '', !$page->primaryImage()) ?>
 	<?= View::gallery($page, false, 1) ?>

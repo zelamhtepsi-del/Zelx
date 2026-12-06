@@ -14,6 +14,12 @@ class DefaultPage extends Page
 		return true;
 	}
 
+	/** Worth indexing? A section that is open but still empty (archive, contact) is shown with noindex. */
+	public function isIndexable(): bool
+	{
+		return true;
+	}
+
 	public function primaryImage(): ?Pageimage
 	{
 		return Media::visible($this, 'images')[0] ?? null;

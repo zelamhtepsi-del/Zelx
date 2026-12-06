@@ -227,7 +227,7 @@ field('og_image', 'FieldtypeImage', 'Изображение для соцсет�
 field('logo', 'FieldtypeImage', 'Логотип', array_merge($imageSettings, [
 	'extensions' => 'svg png', 'okExtensions' => ['SVG'], 'maxFiles' => 1,
 	'outputFormat' => FieldtypeFile::outputFormatSingle, 'maxWidth' => '', 'maxHeight' => '',
-	'description' => 'Монохромный логотип (SVG или PNG с прозрачным фоном), только если его использование разрешено. Без логотипа выводится название.',
+	'description' => 'PNG с прозрачным фоном или SVG, одним цветом. Размер на сайте подбирается сам по пропорциям логотипа. Без логотипа выводится название.',
 ]));
 $videoSettings = [
 	'extensions' => 'mp4', 'maxFiles' => 1, 'outputFormat' => FieldtypeFile::outputFormatSingle,
@@ -280,6 +280,9 @@ field('featured', 'FieldtypeCheckbox', 'Показывать на главной
 field('is_press', 'FieldtypeCheckbox', 'Пресса (публиковали материал об Асии)', ['columnWidth' => 50]);
 field('is_collaboration', 'FieldtypeCheckbox', 'Сотрудничество (работали вместе)', ['columnWidth' => 50,
 	'description' => 'Публикация в издании — это не коллаборация. Отмечайте только реальную совместную работу.']);
+$relation = field('relation', 'FieldtypeOptions', 'Тип связи', ['inputfieldClass' => 'InputfieldRadios', 'optionColumns' => 0, 'required' => 1,
+	'description' => 'Публикация в издании — это не коллаборация. На главной организации сгруппированы по типу.']);
+$relation->type->manager->setOptionsString($relation, "1=press|Публикация\n2=collaboration|Коллаборация\n3=gallery|Галерея, шоурум\n4=event|Мероприятие, выставка", false);
 field('note', 'FieldtypeTextLanguage', 'Короткое пояснение', ['textformatters' => []]);
 field('same_as', 'FieldtypeTextarea', 'Официальные профили', [
 	'rows' => 4, 'contentType' => FieldtypeTextarea::contentTypeUnknown,
@@ -555,7 +558,7 @@ $model = [
 	'about' => ['summary', 'body', 'images', ...$seo],
 	'contact' => ['summary', 'email', ...$seo],
 	'basic-page' => ['body', ...$seo],
-	'organization' => ['is_press', 'is_collaboration', 'logo', 'link_page', 'link_url', 'note', 'featured'],
+	'organization' => ['relation', 'logo', 'link_page', 'link_url', 'note', 'featured'],
 	'inbox' => ['move_to', 'new_work_title', 'photo_credit', 'inbox'],
 	'settings' => ['summary', 'og_image', 'email', 'same_as', 'verify_google', 'verify_yandex', 'verify_pinterest', 'metrika_id', 'ga_id'],
 ];
@@ -572,7 +575,7 @@ context('press-item', 'summary', ['label' => 'Аннотация']);
 context('press-item', 'images', ['label' => 'Обложка и развороты']);
 context('press-item', 'featured', ['label' => 'Избранная публикация']);
 context('organization', 'title', ['label' => 'Название организации']);
-context('organization', 'featured', ['label' => 'Показывать на главной (блоки «Публикации» и «Сотрудничество»)']);
+context('organization', 'featured', ['label' => 'Показывать на главной (внизу, по типам связи)']);
 context('organization', 'note', ['label' => 'Что было вместе и где это подтверждено', 'description' => 'Для себя: на сайте не показывается.']);
 // Inbox: three settings side by side above the photos (fields are attached by the model above).
 context('inbox', 'move_to', ['columnWidth' => 34]);

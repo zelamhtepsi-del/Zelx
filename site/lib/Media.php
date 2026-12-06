@@ -175,7 +175,7 @@ final class Media
 	 * Responsive <picture>: WebP source plus the master format in <img>.
 	 *
 	 * @param string $sizes The `sizes` attribute describing the rendered width.
-	 * @param array{lazy?:bool,priority?:bool,alt?:string,class?:string,zoom?:bool,context?:Page} $options
+	 * @param array{lazy?:bool,priority?:bool,alt?:string,class?:string,zoom?:bool,context?:Page,mobile?:Pageimage} $options
 	 */
 	public static function picture(Pageimage $image, string $sizes, array $options = []): string
 	{
@@ -184,17 +184,7 @@ final class Media
 		$alt = $options['alt'] ?? self::alt($image, $options['context'] ?? null);
 		$version = '?v=' . $image->modified;
 
-		$jpeg = [];
-		$webp = [];
-		$fallback = null;
-		foreach (self::widths($image) as $width) {
-			$variant = $image->width($width);
-			if (!$variant->width || !$variant->height) continue; // resize failed: never output a broken size
-			$jpeg[] = $variant->url . $version . ' ' . $variant->width . 'w';
-			$webp[] = $variant->webp()->url . $version . ' ' . $variant->width . 'w';
-			if ($fallback === null || $variant->width <= 1200) $fallback = $variant;
-		}
-
+		[$jpeg, $webp, $fallback] = self::variants($image);
 		if ($fallback === null) return '';
 		$img = [
 			'src' => $fallback->url . $version,
@@ -218,8 +208,36 @@ final class Media
 			$img['data-zoom-height'] = (string) $zoom->height;
 		}
 
-		return '<picture><source type="image/webp" srcset="' . Ui::e(implode(', ', $webp)) . '" sizes="' . Ui::e($sizes) . '">'
+		// Art direction: another photograph (own proportions) below 640px, e.g. a vertical hero on phones.
+		$mobile = '';
+		if (($options['mobile'] ?? null) instanceof Pageimage) {
+			[$mJpeg, $mWebp, $mFallback] = self::variants($options['mobile']);
+			if ($mFallback !== null) {
+				$box = ' media="(max-width: 639px)" sizes="' . Ui::e($sizes) . '" width="' . $mFallback->width . '" height="' . $mFallback->height . '"';
+				$mobile = '<source type="image/webp" srcset="' . Ui::e(implode(', ', $mWebp)) . '"' . $box . '>'
+					. '<source srcset="' . Ui::e(implode(', ', $mJpeg)) . '"' . $box . '>';
+			}
+		}
+
+		return '<picture>' . $mobile . '<source type="image/webp" srcset="' . Ui::e(implode(', ', $webp)) . '" sizes="' . Ui::e($sizes) . '">'
 			. '<img' . self::attributes($img) . '></picture>';
+	}
+
+	/** JPEG and WebP srcset entries and the <img src> fallback (≤1200 px) of one image. @return array{0:string[],1:string[],2:?Pageimage} */
+	private static function variants(Pageimage $image): array
+	{
+		$version = '?v=' . $image->modified;
+		$jpeg = [];
+		$webp = [];
+		$fallback = null;
+		foreach (self::widths($image) as $width) {
+			$variant = $image->width($width);
+			if (!$variant->width || !$variant->height) continue; // resize failed: never output a broken size
+			$jpeg[] = $variant->url . $version . ' ' . $variant->width . 'w';
+			$webp[] = $variant->webp()->url . $version . ' ' . $variant->width . 'w';
+			if ($fallback === null || $variant->width <= 1200) $fallback = $variant;
+		}
+		return [$jpeg, $webp, $fallback];
 	}
 
 	/** Absolute URL of a mid-size JPEG for Open Graph, sitemaps and structured data. */

@@ -46,23 +46,58 @@ $remember = static function (string $kind, string $name, Page $page): void {
 	SetupPages::remember("$kind:$name", $page);
 };
 
+/** Relation type of an organisation: press, collaboration, gallery or event. */
+$kindOf = static function (string $key, bool $press, bool $collab) use ($data): string {
+	return $data['kinds'][$key] ?? ($press ? 'press' : ($collab ? 'collaboration' : 'press'));
+};
+/**
+ * Fills what is still empty on an organisation, without overwriting the owner's edits:
+ * the relation type and, once, the monochrome logo from content/logos/<key>.png.
+ */
+$completeOrg = static function (Page $org, string $key, bool $press, bool $collab) use ($pages, $kindOf): void {
+	$org->of(false);
+	$changed = false;
+	$relation = $org->get('relation');
+	if (!$relation || !count($relation)) {
+		$org->set('relation', $kindOf($key, $press, $collab));
+		$changed = true;
+	}
+	$file = __DIR__ . "/content/logos/$key.png";
+	if (is_file($file) && SetupPages::find("logo:$key", fn() => null) === null) {
+		if (!count($org->getUnformatted('logo'))) {
+			$org->logo->add($file);
+			$changed = true;
+		}
+		if ($changed) $pages->save($org);
+		$changed = false;
+		SetupPages::remember("logo:$key", $org);
+	}
+	if ($changed) $pages->save($org);
+};
+
 $created = $updated = 0;
 $orgIds = [];
 $sort = 0;
 foreach ($data['organizations'] as $key => [$titleRu, $titleEn, $press, $collab, $featured, $link, $note]) {
 	$org = $prepare($orgParent, 'organization', $key, 'organization');
-	if (!$org) { $orgIds[$key] = SetupPages::find("organization:$key", fn() => null)?->id; $sort++; continue; }
+	if (!$org) {
+		$existing = SetupPages::find("organization:$key", fn() => null);
+		$orgIds[$key] = $existing?->id;
+		if ($existing && $existing->id) $completeOrg($existing, $key, $press, $collab);
+		$sort++;
+		continue;
+	}
 	$isNew = !$org->id;
 	$org->title->setLanguageValue($ru, $titleRu);
 	$org->title->setLanguageValue($en, (string) $titleEn);
-	$org->set('is_press', $press ? 1 : 0);
-	$org->set('is_collaboration', $collab ? 1 : 0);
+	$org->set('relation', $kindOf($key, $press, $collab));
 	$org->set('featured', $featured ? 1 : 0);
 	$org->set('link_url', $link);
 	$org->note->setLanguageValue($ru, $note);
 	$org->sort = $sort++;
 	$pages->save($org);
 	$remember('organization', $key, $org);
+	$completeOrg($org, $key, $press, $collab);
 	$orgIds[$key] = $org->id;
 	$isNew ? $created++ : $updated++;
 }

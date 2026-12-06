@@ -23,7 +23,7 @@ return [
 		'seasons' => ['Seasons', null, true, false, true, 'https://seasons-project.ru/kvartira-22/', ''],
 		'obdn' => ['Объединение', null, true, false, true, 'https://obdn.ru/articles/temp-dagestana-dizayner-asiya-bareeva-o-novom-prostranstv', ''],
 		'bein' => ['BE-IN', null, true, false, true, 'https://www.be-in.ru/people/36532-interview-asiya-bareeva/', ''],
-		'calvert' => ['The Calvert Journal', null, true, false, false, '', 'Ссылки из списка не открылись при проверке — проверить и включить вручную.'],
+		'calvert' => ['The Calvert Journal', null, true, false, true, '', 'Ссылки из списка не открылись при проверке — проверить и включить вручную.'],
 		'riamoda' => ['РИА Мода', null, true, false, false, 'https://riamoda.ru/news/brend-bella-kareema-opublikoval-lukbuk-n.html', ''],
 		'intermoda' => ['Intermoda', null, true, false, false, 'https://www.intermoda.ru/cit/kapsul-naya-kollekciya-asiya-bareeva-for-bella-kareema.html', ''],
 		'glossy' => ['Glossy', null, true, false, false, 'https://green.glossy.ru/image/asiya-bareeva-for-bella-kareema-570/', ''],
@@ -59,8 +59,16 @@ return [
 			'Выставка «Райский сад: искусство российского ислама», 2026 — совместный проект Национального музея РТ, Института исследования стрит-арта, Музея Востока и Фонда Марджани (Design Mate). Это участие в выставке: включить, если согласны называть это сотрудничеством.'],
 		'tatmuseum' => ['Национальный музей Республики Татарстан', null, false, true, false, 'https://design-mate.ru/read/event/garden-of-eden--art-of-russian-islam-2026',
 			'См. «Музей Востока»: участие в выставке «Райский сад», 2026.'],
+		// Logos supplied by the site owner (December 2026); links to the articles are still to be added.
+		'artnewspaper' => ['The Art Newspaper Russia', null, true, false, true, '', 'Логотип из материалов владельца сайта; ссылку на материал — добавить.'],
+		'bizar' => ['BIZAR', null, true, false, true, '', 'Логотип из материалов владельца сайта; ссылку на материал — добавить.'],
 	],
 
+	// Type of relation for organisations that are neither plain press nor a direct collaboration.
+	'kinds' => [
+		'riakeburia' => 'gallery', 'others' => 'gallery',
+		'mbfw' => 'event', 'revelations' => 'event', 'narma' => 'event', 'vostok' => 'event', 'tatmuseum' => 'event',
+	],
 	'items' => [
 		// key => fields; 'title_en' defaults to the original headline, dates are as shown on the page.
 		'vogue-2017' => ['org' => 'vogue', 'verified' => true, 'date' => '2017-11-01',

@@ -1,0 +1,147 @@
+# Publishes the site on the main domains (asiyabareeva.ru — Russian, asiyabareeva.com — English).
+# Only by hand: Actions → «Deploy main site» → Run workflow, typing asiyabareeva.ru to confirm.
+# Open to everyone, indexable; the admin (/studio/) stays behind its login.
+#
+# Same server, key and host settings as the test site, plus:
+#   secret   PROD_DB_PASSWORD   password of the main site's database (only for the first install)
+#   variable PROD_DB_NAME / PROD_DB_USER   default u3755921_asiya
+#   variable PROD_DEPLOY_PATH   default /var/www/u3755921/data/www/asiyabareeva.ru
+#   variable PROD_ALIAS_PATHS   folders of other panel sites that show the same site,
+#                               default /var/www/u3755921/data/www/asiyabareeva.com
+# ADMIN_PASSWORD / ADMIN_EMAIL are reused for the first install.
+name: Deploy main site
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type asiyabareeva.ru to publish on the main domains"
+        required: true
+
+concurrency:
+  group: staging-server
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SSH_HOST: ${{ vars.SSH_HOST || '37.140.192.158' }}
+  SSH_USER: ${{ vars.SSH_USER || 'u3755921' }}
+  SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+  DEPLOY_PATH: ${{ vars.PROD_DEPLOY_PATH || '/var/www/u3755921/data/www/asiyabareeva.ru' }}
+  ALIAS_PATHS: ${{ vars.PROD_ALIAS_PATHS || '/var/www/u3755921/data/www/asiyabareeva.com' }}
+  PHP_BIN: ${{ vars.PHP_BIN || 'php83' }}
+  HOST_RU: asiyabareeva.ru
+  HOST_EN: asiyabareeva.com
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check settings
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
+        run: |
+          [ "$CONFIRM" = asiyabareeva.ru ] || { echo "::error::Not confirmed: type asiyabareeva.ru"; exit 1; }
+          missing=()
+          [ -n "$SSH_PRIVATE_KEY" ] || missing+=("secret SSH_PRIVATE_KEY")
+          [ -n "$SSH_KNOWN_HOSTS" ] || missing+=("variable SSH_KNOWN_HOSTS")
+          if [ ${#missing[@]} -gt 0 ]; then printf '::error::Not configured: %s\n' "${missing[@]}"; exit 1; fi
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Lint
+        run: |
+          git ls-files -z '*.php' | xargs -0 -n1 php -l > /dev/null
+          node --check site/templates/assets/js/site.js
+          bash -n deploy/remote.sh deploy/send-media.sh bin/fetch-core.sh
+
+      - name: ProcessWire core (pinned tag and commit)
+        run: bin/fetch-core.sh
+
+      - name: Build release
+        id: build
+        run: |
+          id="$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}"
+          git archive --format=tar -o release.tar HEAD
+          echo "$GITHUB_SHA" > REVISION
+          tar -rf release.tar wire index.php REVISION
+          gzip -9 release.tar
+          if tar -tzf release.tar.gz | grep -E '^site/(assets/|config-local\.php$)|\.(sql\.gz|pem|key)$|(^|/)\.env'; then
+            echo "::error::Runtime data or secrets in the release"; exit 1
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: SSH (pinned host key)
+        uses: ./.github/actions/staging-ssh
+        with:
+          private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known-hosts: ${{ vars.SSH_KNOWN_HOSTS }}
+          host: ${{ env.SSH_HOST }}
+          user: ${{ env.SSH_USER }}
+          port: ${{ env.SSH_PORT }}
+
+      - name: Upload
+        run: |
+          base="$(dirname "$(dirname "$DEPLOY_PATH")")/deploy/$(basename "$DEPLOY_PATH")"
+          echo "DEPLOY_BASE=$base" >> "$GITHUB_ENV"
+          ssh staging "mkdir -p '$base/incoming' && chmod 700 '$base/incoming' && cat > '$base/incoming/release.tgz'" < release.tar.gz
+
+      - name: Photos for the first fill (only when the list changed)
+        run: deploy/send-media.sh staging "$DEPLOY_BASE"
+
+      - name: Back up, migrate, switch
+        env:
+          DB_HOST: ${{ vars.DB_HOST || '127.0.0.1' }}
+          DB_PORT: ${{ vars.DB_PORT || '3306' }}
+          DB_NAME: ${{ vars.PROD_DB_NAME || 'u3755921_asiya' }}
+          DB_USER: ${{ vars.PROD_DB_USER || 'u3755921_asiya' }}
+          DB_PASSWORD: ${{ secrets.PROD_DB_PASSWORD }}
+          ADMIN_USER: ${{ vars.ADMIN_USER || 'asiya-admin' }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+          ADMIN_PATH: ${{ vars.ADMIN_PATH || 'studio' }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          KEEP_RELEASES: ${{ vars.KEEP_RELEASES || '5' }}
+          KEEP_BACKUPS: ${{ vars.KEEP_BACKUPS || '15' }}
+        run: |
+          # Settings and passwords travel inside the SSH channel (stdin), never on a command line.
+          {
+            for name in DEPLOY_PATH DEPLOY_BASE ALIAS_PATHS PHP_BIN KEEP_RELEASES KEEP_BACKUPS DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD \
+                        ADMIN_USER ADMIN_EMAIL ADMIN_PATH ADMIN_PASSWORD HOST_RU HOST_EN; do
+              printf 'export %s=%q\n' "$name" "${!name}"
+            done
+            echo 'export SITE_ENV=production SITE_SCHEME=https AUTH_HTPASSWD='
+            echo '{'
+            cat deploy/remote.sh
+            echo '}'
+          } | ssh staging "bash -s -- deploy '${{ steps.build.outputs.id }}'"
+
+      - name: Check the main site
+        run: |
+          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$@"; }
+          fail=0
+          for host in "$HOST_RU" "$HOST_EN"; do
+            for path in / /ceramics/ /projects/ /about/ /press/ /sitemap.xml; do
+              c="$(code "https://$host$path")"; echo "https://$host$path: $c"; [ "$c" = 200 ] || fail=1
+            done
+            curl -s --max-time 30 "https://$host/robots.txt" | grep -qx 'Disallow: /' && { echo "::error::$host robots.txt blocks indexing"; fail=1; }
+            curl -s -o /dev/null -D - --max-time 30 "https://$host/" | grep -qi '^x-robots-tag: .*noindex' && { echo "::error::$host sends noindex"; fail=1; }
+            curl -s --max-time 30 "https://$host/" | grep -q 'Почти готово' && { echo "::error::$host still shows the hosting placeholder"; fail=1; }
+            http="$(code "http://$host/")"; echo "http://$host/: $http (expected a redirect)"
+            case "$http" in 301|302|308) ;; *) echo "::warning::http://$host/ is not redirected to https: turn on HTTPS redirect in the panel" ;; esac
+          done
+          admin="$(code "https://$HOST_RU/${{ vars.ADMIN_PATH || 'studio' }}/")"; echo "admin login page: $admin"
+          if [ "$fail" = 1 ]; then
+            echo "::error::Main site check failed. To go back: Actions → «Site: rollback, backup, status» → site=production, rollback"
+            exit 1
+          fi
+
+      - name: Clean up
+        if: always()
+        run: rm -rf ~/.ssh/deploy_key release.tar.gz media media.tgz initial.json
