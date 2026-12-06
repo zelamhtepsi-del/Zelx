@@ -129,7 +129,16 @@ jobs:
           fail=0
           for host in "$HOST_RU" "$HOST_EN"; do
             for path in / /ceramics/ /projects/ /about/ /press/ /sitemap.xml; do
-              c="$(code "https://$host$path")"; echo "https://$host$path: $c"; [ "$c" = 200 ] || fail=1
+              url="https://$host$path"
+              read -r c target < <(curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' --max-time 120 "$url" || true)
+              echo "$url: $c${target:+ → $target}"
+              [ "$c" = 200 ] && continue
+              fail=1
+              if [ "$target" = "$url" ]; then
+                echo "::error::$url redirects to itself (HTTPS redirect loop: Apache behind nginx does not see HTTPS; see section 9 of .htaccess)"
+              elif [ "${c:-000}" = 000 ]; then
+                echo "::error::$url: $(curl -sS -o /dev/null --max-time 60 "$url" 2>&1 | head -1)"
+              fi
             done
             curl -s --max-time 120 "https://$host/robots.txt" | grep -qx 'Disallow: /' && { echo "::error::$host robots.txt blocks indexing"; fail=1; }
             curl -s -o /dev/null -D - --max-time 120 "https://$host/" | grep -qi '^x-robots-tag: .*noindex' && { echo "::error::$host sends noindex"; fail=1; }

@@ -221,9 +221,25 @@ DirectoryIndex index.php index.html index.htm
 
   # 9A. To redirect HTTP requests to HTTPS, uncomment the lines below (also see note above):
   # -----------------------------------------------------------------------------------------------
-  RewriteCond %{HTTPS} !=on
+  # Site-specific (proxy-aware). On REG.RU nginx accepts HTTPS and passes the request to Apache over
+  # plain HTTP, so %{HTTPS} is never "on" there: redirecting on it loops forever (301 to itself).
+  # Redirect only on a positive sign that the visitor used http:
+  #   - behind a proxy (X-Forwarded-For present): only when it says X-Forwarded-Proto: http;
+  #   - without a proxy: Apache's own %{HTTPS}/port.
+  # Behind a proxy that does not send the scheme the redirect is left to the hosting panel
+  # ("redirect HTTP to HTTPS" for the site), never done here.
   RewriteCond %{HTTP_HOST} ^(www\.)?asiyabareeva\.(ru|com)$ [NC]
-  RewriteRule (.*) https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  RewriteCond %{HTTP:X-Forwarded-Proto} =http [NC]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  RewriteCond %{HTTP_HOST} ^(www\.)?asiyabareeva\.(ru|com)$ [NC]
+  RewriteCond %{HTTP:X-Forwarded-For} ^$
+  RewriteCond %{HTTP:X-Forwarded-Proto} ^$
+  RewriteCond %{HTTP:X-Real-IP} ^$
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{ENV:HTTPS} !=on
+  RewriteCond %{SERVER_PORT} =80
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 
   # 9B. If using load balancer/AWS or behind proxy, use the following rather than 9A above: (L)
@@ -242,10 +258,12 @@ DirectoryIndex index.php index.html index.htm
   
   # 9D. Store current scheme in a 'proto' environment variable for later use
   # -----------------------------------------------------------------------------------------------
-  RewriteCond %{HTTPS} =on
-  RewriteRule ^ - [env=proto:https]
-  RewriteCond %{HTTPS} !=on
+  # Site-specific: the scheme as the visitor sees it, also behind nginx (X-Forwarded-Proto).
   RewriteRule ^ - [env=proto:http]
+  RewriteCond %{HTTPS} =on [OR]
+  RewriteCond %{ENV:HTTPS} =on [OR]
+  RewriteCond %{HTTP:X-Forwarded-Proto} =https [NC]
+  RewriteRule ^ - [env=proto:https]
   
  
   # 9E. If using load balancer/AWS or behind proxy, use lines below rather than 9D: (L)
