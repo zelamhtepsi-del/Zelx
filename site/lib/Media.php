@@ -67,14 +67,19 @@ final class Media
 	{
 		$deadline = microtime(true) + $seconds;
 		$done = 0;
-		$pages = wire()->pages->findMany('images.count>0, include=all, sort=-modified');
-		foreach ($pages as $page) {
+		// The home cover first (the first image most visitors load), then pages, newest first.
+		$queue = [[wire()->pages->get(1), ['video_poster', 'video_poster_mobile']]];
+		foreach (wire()->pages->findMany('images.count>0, include=all, sort=-modified') as $page) $queue[] = [$page, ['images']];
+		foreach ($queue as [$page, $fields]) {
 			$zoom = in_array($page->template->name, self::ZOOM_TEMPLATES, true);
-			foreach (self::visible($page, 'images') as $image) {
-				if (self::isPrepared($image, $zoom)) continue;
-				if (microtime(true) > $deadline) return $done;
-				self::prepare($image, $zoom);
-				$done++;
+			foreach ($fields as $field) {
+				if (!$page->template->hasField($field)) continue;
+				foreach (self::visible($page, $field) as $image) {
+					if (!$image instanceof Pageimage || self::isPrepared($image, $zoom)) continue;
+					if (microtime(true) > $deadline) return $done;
+					self::prepare($image, $zoom);
+					$done++;
+				}
 			}
 		}
 		return $done;

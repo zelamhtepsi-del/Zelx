@@ -149,7 +149,8 @@ jobs:
           STAGING_AUTH_PASSWORD: ${{ secrets.STAGING_AUTH_PASSWORD }}
         run: |
           url="https://$STAGING_HOST"
-          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$@"; }
+          # A first request may build image sizes the background job has not reached yet: be patient, never abort.
+          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 120 "$@" || true; }
           esc() { local v="${1//\\/\\\\}"; printf '%s' "${v//\"/\\\"}"; }
           (umask 077; printf 'user = "%s:%s"\n' "$(esc "$STAGING_AUTH_USER")" "$(esc "$STAGING_AUTH_PASSWORD")" > auth.curlrc)
           fail=0
@@ -160,16 +161,16 @@ jobs:
           done
           echo "without password: $anon (expected 401)"; [ "$anon" = 401 ] || fail=1
           echo "with password:    $home (expected 200)"; [ "$home" = 200 ] || fail=1
-          robots="$(curl -s --max-time 30 -K auth.curlrc "$url/robots.txt")"
+          robots="$(curl -s --max-time 120 -K auth.curlrc "$url/robots.txt" || true)"
           echo "$robots" | grep -qx 'Disallow: /' && echo "robots.txt: Disallow: /" || { echo "robots.txt: no 'Disallow: /'"; fail=1; }
-          curl -s -o /dev/null -D - --max-time 30 -K auth.curlrc "$url/" | grep -qi '^x-robots-tag: .*noindex' \
+          curl -s -o /dev/null -D - --max-time 120 -K auth.curlrc "$url/" | grep -qi '^x-robots-tag: .*noindex' \
             && echo "X-Robots-Tag: noindex" || { echo "X-Robots-Tag: missing"; fail=1; }
           http="$(code "http://$STAGING_HOST/")"
           [ "$http" = 301 ] || [ "$http" = 302 ] || [ "$http" = 308 ] \
             || echo "::warning::http://$STAGING_HOST/ answers $http, not a redirect to https: turn on the HTTP→HTTPS redirect for this site in the hosting panel"
           rm -f auth.curlrc
           if [ "$fail" = 1 ]; then
-            echo "::error::Test site check failed. To go back: Actions → "Test site: rollback, backup, status" → rollback"
+            echo "::error::Test site check failed. To go back: Actions → "Site: rollback, backup, status" → rollback"
             exit 1
           fi
 

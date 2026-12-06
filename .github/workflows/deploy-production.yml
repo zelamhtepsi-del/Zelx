@@ -124,15 +124,16 @@ jobs:
 
       - name: Check the main site
         run: |
-          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$@"; }
+          # A first request may build image sizes the background job has not reached yet: be patient, never abort.
+          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 120 "$@" || true; }
           fail=0
           for host in "$HOST_RU" "$HOST_EN"; do
             for path in / /ceramics/ /projects/ /about/ /press/ /sitemap.xml; do
               c="$(code "https://$host$path")"; echo "https://$host$path: $c"; [ "$c" = 200 ] || fail=1
             done
-            curl -s --max-time 30 "https://$host/robots.txt" | grep -qx 'Disallow: /' && { echo "::error::$host robots.txt blocks indexing"; fail=1; }
-            curl -s -o /dev/null -D - --max-time 30 "https://$host/" | grep -qi '^x-robots-tag: .*noindex' && { echo "::error::$host sends noindex"; fail=1; }
-            curl -s --max-time 30 "https://$host/" | grep -q 'Почти готово' && { echo "::error::$host still shows the hosting placeholder"; fail=1; }
+            curl -s --max-time 120 "https://$host/robots.txt" | grep -qx 'Disallow: /' && { echo "::error::$host robots.txt blocks indexing"; fail=1; }
+            curl -s -o /dev/null -D - --max-time 120 "https://$host/" | grep -qi '^x-robots-tag: .*noindex' && { echo "::error::$host sends noindex"; fail=1; }
+            curl -s --max-time 120 "https://$host/" | grep -q 'Почти готово' && { echo "::error::$host still shows the hosting placeholder"; fail=1; }
             http="$(code "http://$host/")"; echo "http://$host/: $http (expected a redirect)"
             case "$http" in 301|302|308) ;; *) echo "::warning::http://$host/ is not redirected to https: turn on HTTPS redirect in the panel" ;; esac
           done
