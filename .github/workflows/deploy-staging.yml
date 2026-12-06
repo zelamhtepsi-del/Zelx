@@ -125,7 +125,7 @@ jobs:
           KEEP_BACKUPS: ${{ vars.KEEP_BACKUPS || '15' }}
         run: |
           if command -v htpasswd > /dev/null; then
-            AUTH_HTPASSWD="$(printf '%s' "$STAGING_AUTH_PASSWORD" | htpasswd -niB "$STAGING_AUTH_USER")"
+            AUTH_HTPASSWD="$(printf '%s' "$STAGING_AUTH_PASSWORD" | htpasswd -niBC 10 "$STAGING_AUTH_USER")"
           else
             AUTH_HTPASSWD="$STAGING_AUTH_USER:$(printf '%s' "$STAGING_AUTH_PASSWORD" | openssl passwd -apr1 -stdin)"
           fi
