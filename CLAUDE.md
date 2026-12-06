@@ -35,6 +35,14 @@
 - Визуальная система: #FDFFFC фон, #272D2D текст, #717744 ≤10%, #E3170A только микро-акценты; без теней,
   скруглений и огромных заголовков; сетка 12 колонок; любые изменения проверять на CLS = 0.
 
+## Деплой
+- Только тестовый сайт `test.asiyabareeva.ru` через GitHub Actions (`.github/workflows/`, `deploy/remote.sh`);
+  основные домены .ru/.com не трогать без согласия владельца.
+- `site/assets/` и `config-local.php` живут в `shared/` на сервере: деплой их не перезаписывает.
+- `schema.php` и `seed-press.php` выполняются при каждом деплое: страницы создавать только через
+  `ensurePage()`/`SetupPages` (создаются один раз, удалённое владельцем не возвращается).
+- Пароли — только в GitHub Secrets, передаются через stdin SSH, не в аргументах команд.
+
 ## Проверка
 - `php -l` на изменённых PHP; `node --check site/templates/assets/js/site.js`.
 - Локально: `asiya.local` (ru) и `en.asiya.local` (en) → Apache, `DocumentRoot` = корень репозитория.

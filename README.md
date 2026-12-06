@@ -129,7 +129,10 @@ site/lib/                    Locale (языки/URL), Media (фото), Seo, Vie
 site/classes/                классы страниц (ArtworkPage и др.)
 site/templates/              шаблоны, _main.php — общий каркас; assets/ — CSS, JS, шрифты
 site/lang/ui.php             строки интерфейса RU/EN; site/lang/pw-ru/ — перевод админки (MIT)
-site/setup/                  install.php, schema.php, seed-press.php (+ content/press.php), warm-images.php
+site/setup/                  install.php, schema.php, seed-press.php (+ content/press.php), warm-images.php,
+                             SetupPages.php (страницы из скриптов создаются один раз)
+deploy/remote.sh             деплой/откат/бэкап на сервере (запускается из GitHub Actions)
+.github/workflows/           deploy-staging.yml (push в main), staging-ops.yml (откат, бэкап, статус)
 site/templates/assets/logo/  имя-логотип RU/EN (SVG, Forum OFL)
 ```
 
@@ -149,7 +152,55 @@ H.264 MP4 без звука, 20–30 с; десктоп 1920 px (≈ 4–8 МБ)
 ffmpeg -i source.mov -an -vf "scale=1920:-2" -c:v libx264 -profile:v high -crf 23 -preset slow -movflags +faststart -pix_fmt yuv420p hero-1920.mp4
 ```
 
-### Деплой
+### Деплой (тестовый сайт test.asiyabareeva.ru)
 
-Будет описан после подтверждения тарифа REG.RU (SSH/SFTP, база, поддомен для тестового окружения).
-Тестовое окружение — `--env=staging`: `noindex` и `robots.txt` с `Disallow: /`.
+Каждый push в `main` (или Actions → «Deploy test site» → Run workflow) собирает релиз на GitHub:
+проверка синтаксиса, ядро ProcessWire по зафиксированному тегу и коммиту (`bin/fetch-core.sh`),
+Composer — только если появится `composer.json`. В релиз идут файлы из git (без `export-ignore`
+из `.gitattributes`: тестов, `bin/`, `deploy/`, документации) плюс `wire/` и `index.php`.
+
+На сервере (`deploy/remote.sh`, всё вне папки сайта):
+
+```
+/var/www/u3755921/data/deploy/test.asiyabareeva.ru/
+  releases/<время-коммит>/     код релизов (хранятся 5 последних)
+  shared/assets/               фото и файлы из CMS, кеш, сессии, логи — общие для всех релизов
+  shared/config-local.php      доступ к БД и соли — создаётся при первой установке, деплой не трогает
+  shared/.htpasswd             пароль закрытого тестового сайта
+  backups/<время>/db.sql.gz    дамп БД перед каждым деплоем (хранятся 15), files.tgz — по запросу
+/var/www/u3755921/data/www/test.asiyabareeva.ru  ->  ссылка на текущий релиз
+```
+
+Порядок деплоя: блокировка → распаковка → ссылки на `shared/` → дамп БД → `schema.php` и `seed-press.php`
+(только добавляют недостающее; страницы, которые владелец переименовал или удалил, не создаются заново) →
+атомарное переключение ссылки → проверка с GitHub: без пароля 401, с паролем 200, `robots.txt` с
+`Disallow: /`, заголовок `X-Robots-Tag: noindex`. Первый деплой (нет `shared/config-local.php`) ставит сайт
+в пустую БД через `install.php`; папку, созданную панелью хостинга, сохраняет в `backups/original-docroot-*`.
+
+Закрытость тестового сайта: Basic-auth на всё, кроме `/.well-known/` (выпуск SSL), `X-Robots-Tag: noindex`
+(дописывается в `.htaccess` только на тестовом сайте), `robots.txt` с `Disallow: /`, `noindex` в разметке
+(`--env=staging`). Скрипт отказывается работать с папками основных доменов.
+
+Откат и бэкапы: Actions → «Test site: rollback, backup, status» → Run workflow:
+- `status` — релизы, текущий, бэкапы, место;
+- `rollback` — на релиз назад (или на указанный `release`); с `db_backup` — ещё и восстановить БД из этого
+  дампа (текущая БД перед этим сохраняется отдельным дампом); `db_backup` без `release` — только БД;
+- `backup` / `backup-with-files` — дамп БД сейчас / дамп + все загруженные файлы.
+
+После переключения PHP может ещё до ~2 минут отдавать файлы прежнего релиза (кеш путей) — это нормально.
+
+Настройки GitHub (Settings → Secrets and variables → Actions):
+
+| Тип | Имя | Значение |
+|---|---|---|
+| Secret | `SSH_PRIVATE_KEY` | приватный ED25519-ключ деплоя |
+| Secret | `DB_PASSWORD` | пароль БД `u3755921_asiya_test` (нужен только для первой установки) |
+| Secret | `ADMIN_PASSWORD` | пароль администратора CMS, от 12 символов (только для первой установки) |
+| Secret | `STAGING_AUTH_PASSWORD` | пароль входа на закрытый тестовый сайт |
+| Variable | `SSH_KNOWN_HOSTS` | ключ сервера: вывод `ssh-keygen -F 37.140.192.158` на компьютере, где SSH уже работает |
+| Variable | `ADMIN_EMAIL` | почта администратора CMS (для первой установки) |
+| Variable (необяз.) | `STAGING_AUTH_USER` `ADMIN_USER` `ADMIN_PATH` `STAGING_HOST_EN` `PHP_BIN` `SSH_HOST` `SSH_USER` `SSH_PORT` `DEPLOY_PATH` `DB_HOST` `DB_PORT` `DB_NAME` `DB_USER` `KEEP_RELEASES` `KEEP_BACKUPS` | по умолчанию: `preview`, `asiya-admin`, `studio`, `test-en.asiyabareeva.ru`, `php83`, значения хостинга из workflow, 5, 15 |
+
+Пароли меняются так: `STAGING_AUTH_PASSWORD` — применится при следующем деплое; `DB_PASSWORD` и
+`ADMIN_PASSWORD` после установки не используются (пароль БД — в `shared/config-local.php` на сервере,
+пароль администратора — в профиле CMS).

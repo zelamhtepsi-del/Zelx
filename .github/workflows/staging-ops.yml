@@ -14,7 +14,7 @@ on:
         options: [status, backup, backup-with-files, rollback]
         default: status
       release:
-        description: "rollback: release id (see status). Empty = previous release"
+        description: "rollback: release id (see status). Empty = one release back, or the live one when db_backup is set"
         required: false
         default: ""
       db_backup:

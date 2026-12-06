@@ -2,7 +2,9 @@
 # Runs ON THE SERVER, sent over SSH by .github/workflows/*.yml (never from the web root).
 #
 #   remote.sh deploy   <release-id>           unpack incoming/release.tgz, back up, migrate, switch
-#   remote.sh rollback [release-id] [--db <backup-id>]   switch back (and optionally restore the database)
+#   remote.sh rollback [release-id] [--db <backup-id>]
+#                                             no arguments: one release back; --db alone: restore the
+#                                             database only (a safety dump is taken first)
 #   remote.sh backup   [--files]              database dump (+ uploaded files with --files)
 #   remote.sh status                          releases, current release, backups
 #
@@ -84,8 +86,11 @@ backup() {
 	mkdir -p "$dir"
 	current_release > "$dir/release.txt" || true
 	if write_mycnf; then
+		local extra=()
+		# MySQL 8 with GTID would write SET @@GLOBAL.GTID_PURGED, which a hosting user cannot restore.
+		mysqldump --help 2>/dev/null | grep -q -- '--set-gtid-purged' && extra+=(--set-gtid-purged=OFF)
 		mysqldump --defaults-extra-file="$MYCNF" --single-transaction --quick --no-tablespaces \
-			--routines --triggers "$(db_name)" | gzip -6 > "$dir/db.sql.gz"
+			"${extra[@]}" "$(db_name)" | gzip -6 > "$dir/db.sql.gz"
 		log "database backup: backups/$stamp/db.sql.gz ($(du -h "$dir/db.sql.gz" | cut -f1))"
 	else
 		log "no site installed yet: nothing to back up"
@@ -213,10 +218,12 @@ rollback() {
 	done
 	lock
 	local current; current="$(current_release || true)"
-	if [ -z "$target" ]; then
-		# The most recently deployed release other than the live one.
-		target="$(ls -1t "$BASE/releases" | grep -vx -- "${current:-.}" | grep -v '\.tmp$' | head -n 1 || true)"
-		[ -n "$target" ] || die "no earlier release to roll back to"
+	if [ -z "$target" ] && [ -n "$db" ]; then
+		target="$current"  # database only: keep the code that is live
+	elif [ -z "$target" ]; then
+		# One step back: release ids start with the UTC time of the build, so name order is deploy order.
+		target="$(ls -1 "$BASE/releases" | grep -v '\.tmp$' | awk -v cur="$current" '$0 < cur' | tail -n 1)"
+		[ -n "$target" ] || die "no earlier release than $current"
 	fi
 	if [ -n "$db" ]; then
 		[ -f "$BASE/backups/$db/db.sql.gz" ] || die "backup $db has no db.sql.gz"
@@ -224,8 +231,10 @@ rollback() {
 		log "restoring database from backups/$db (safety copy: backups/$LAST_BACKUP)"
 		gunzip -c "$BASE/backups/$db/db.sql.gz" | mysql --defaults-extra-file="$MYCNF" "$(db_name)"
 	fi
-	switch_to "$target"
-	log "rolled back from ${current:-none} to $target"
+	if [ "$target" != "$current" ]; then
+		switch_to "$target"
+		log "switched from ${current:-none} to $target"
+	fi
 }
 
 status() {
