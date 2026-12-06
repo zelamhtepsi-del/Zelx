@@ -35,7 +35,9 @@ $analytics = Seo::indexable() && !$is404 && ($metrikaId !== '' || $gaId !== '');
 	? '<title>' . Ui::e(Ui::t('notFoundTitle') . ' — ' . Ui::t('artistName')) . "</title>\n<meta name=\"robots\" content=\"noindex\">"
 	: Seo::head($page, max(1, $pageNum), $noindex) ?>
 
-<link rel="preload" href="<?= $assets ?>fonts/inter-<?= $language->isDefault() ? 'cyrillic' : 'latin' ?>.woff2" as="font" type="font/woff2" crossorigin>
+<?php // Both scripts appear on every page (RU/EN switch, names of publications): preload both, so no text reflows. ?>
+<link rel="preload" href="<?= $assets ?>fonts/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="<?= $assets ?>fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= $version('css/site.css') ?>">
 <meta name="theme-color" content="#FDFFFC">
 <?= $is404 ? '' : Seo::jsonLd($page) ?>
@@ -46,7 +48,7 @@ $analytics = Seo::indexable() && !$is404 && ($metrikaId !== '' || $gaId !== '');
 <a class="skip" href="#main"><?= Ui::e(Ui::t('skipToContent')) ?></a>
 <header class="site-header" data-header>
 	<div class="site-header__inner wrap">
-		<a class="logo" href="<?= $home->url ?>"<?= $page->id === 1 ? ' aria-current="page"' : '' ?>><?= Ui::e(Ui::t('artistName')) ?></a>
+		<a class="logo" href="<?= $home->url ?>"<?= $page->id === 1 ? ' aria-current="page"' : '' ?>><?= View::logo() ?></a>
 		<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-menu-toggle><?= Ui::e(Ui::t('menu')) ?></button>
 		<nav class="site-nav" id="site-nav" aria-label="<?= Ui::e(Ui::t('mainNav')) ?>" data-menu>
 			<ul class="site-nav__list" role="list">

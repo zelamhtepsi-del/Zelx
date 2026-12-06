@@ -27,6 +27,19 @@ final class View
 		return $page->rootParent;
 	}
 
+	/**
+	 * The artist's name as a logo: SVG outlines of the Forum typeface (built by bin/build-wordmark.py),
+	 * inlined so nothing loads and nothing moves. The text stays in the link for screen readers and search.
+	 */
+	public static function logo(): string
+	{
+		$code = Locale::code(Locale::current());
+		$file = wire()->config->paths->templates . "assets/logo/name-$code.svg";
+		$name = Ui::e(Ui::t('artistName'));
+		if (!is_file($file)) return $name;
+		return trim((string) file_get_contents($file)) . '<span class="visually-hidden">' . $name . '</span>';
+	}
+
 	/** RU / EN switch: links to the same page on the other host, or its nearest published ancestor. */
 	public static function languageSwitch(Page $page): string
 	{
