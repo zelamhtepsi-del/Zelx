@@ -17,7 +17,6 @@ if ($categories->count()) $specs[Ui::t('section')] = $categories->implode(', ', 
 if ($projects->count()) $specs[Ui::t('project')] = $projects->implode(', ', 'title');
 if ($collections->count()) $specs[Ui::t('collection')] = $collections->implode(', ', 'title');
 $specs += $page->facts();
-$specs[Ui::t('author')] = Ui::t('artistName');
 $mailto = $page->mailtoInquiry();
 $summary = trim((string) $page->get('summary'));
 $ceramics = $page->section();

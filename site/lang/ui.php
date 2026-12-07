@@ -49,7 +49,6 @@ return [
 	'pageOf' => ['Страница %1$d / %2$d', 'Page %1$d / %2$d'],
 	'section' => ['Раздел', 'Section'],
 	'project' => ['Проект', 'Project'],
-	'author' => ['Автор', 'Artist'],
 	'previousWork' => ['Предыдущая работа', 'Previous work'],
 	'nextWork' => ['Следующая работа', 'Next work'],
 	'photosOf' => ['Фотографии', 'Photographs'],
@@ -73,7 +72,6 @@ return [
 	'toHome' => ['На главную', 'Go to the home page'],
 	'copyright' => ['© %1$d %2$s. Все права на изображения принадлежат их авторам.', '© %1$d %2$s. All image rights belong to their authors.'],
 	'copyrightShort' => ['© %s', '© %s'],
-	'instagram' => ['Instagram %s', 'Instagram %s'],
 	// Russian law requires this note next to links to Meta's services.
 	'instagramNote' => ['* Instagram принадлежит Meta, признанной экстремистской и запрещённой в РФ', ''],
 	'privacy' => ['Конфиденциальность', 'Privacy'],
