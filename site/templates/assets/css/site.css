@@ -47,7 +47,7 @@
 	--weight-text: 300;
 	--weight-label: 400;
 	--track-label: 0.08em;
-	--track-display: -0.02em;  /* headings: slightly tighter than the font's default */
+	--track-display: -0.035em; /* headings: tighter than the font's default */
 
 	--fs-label: 0.6875rem;     /* 11 — capitals: navigation, meta, captions */
 	--fs-small: 0.8125rem;     /* 13 */
@@ -419,7 +419,7 @@ button { font: inherit; color: inherit; letter-spacing: inherit; background: non
 .about__credit { color: var(--stone); }
 .about__main { display: flex; flex-direction: column; gap: var(--s-4); }
 .about__label { color: var(--stone); }
-.about__name { font-size: clamp(3rem, 6.2vw, 5.75rem); line-height: 0.92; }
+.about__name { font-size: clamp(3rem, 6.2vw, 5.75rem); line-height: 0.92; letter-spacing: -0.045em; }
 .about__lead { font-size: var(--fs-lead); line-height: 1.35; max-width: 34ch; }
 .about__main .prose { max-width: 46ch; }
 .about__quote { margin-top: auto; border-top: 1px solid var(--ink); padding-top: var(--s-4); display: grid; gap: var(--s-2); max-width: 46ch; }
