@@ -47,7 +47,6 @@ return [
 	'contactStudio' => ['Написать в студию', 'Contact the studio'],
 	'askAboutWork' => ['Написать о работе', 'Ask about this work'],
 	'pageOf' => ['Страница %1$d / %2$d', 'Page %1$d / %2$d'],
-	'section' => ['Раздел', 'Section'],
 	'project' => ['Проект', 'Project'],
 	'previousWork' => ['Предыдущая работа', 'Previous work'],
 	'nextWork' => ['Следующая работа', 'Next work'],

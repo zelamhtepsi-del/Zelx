@@ -13,7 +13,6 @@ $categories = $page->publicCategories();
 $projects = View::available($page->projects());
 $collections = View::available($page->get('collections_ref'));
 $specs = [];
-if ($categories->count()) $specs[Ui::t('section')] = $categories->implode(', ', 'title');
 if ($projects->count()) $specs[Ui::t('project')] = $projects->implode(', ', 'title');
 if ($collections->count()) $specs[Ui::t('collection')] = $collections->implode(', ', 'title');
 $specs += $page->facts();
