@@ -362,6 +362,7 @@ button { font: inherit; color: inherit; letter-spacing: inherit; background: non
 .stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--s-3); min-height: 0; }
 .stage__main { display: grid; justify-items: center; align-items: center; min-height: 0; }
 .stage__frame { width: 100%; aspect-ratio: var(--ratio, 2 / 3); max-height: 72svh; max-width: calc(72svh * var(--ratio, 0.66)); }
+@media (max-width: 1023px) { .stage__frame { --frame-line: 1px; --tick-line: 1.5px; } } /* main photo on phones: the original frame weight */
 .stage__item { position: absolute; inset: 0; }
 .stage__item:not(.is-on) { display: none; }
 .stage__item a { display: block; position: absolute; inset: 0; cursor: zoom-in; }
