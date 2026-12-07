@@ -97,7 +97,7 @@ final class Seo
 
 		$crumbs = [];
 		foreach ($page->parents->add($page) as $i => $crumb) {
-			if ($crumb->template->name === 'works') $crumb = wire()->pages->get('/ceramics/');
+			if ($crumb->template->name === 'works') $crumb = $page instanceof ArtworkPage ? $page->section() : wire()->pages->get('/ceramics/');
 			$crumbs[] = ['@type' => 'ListItem', 'position' => count($crumbs) + 1, 'name' => $crumb->id === 1 ? Ui::t('artistName') : (string) $crumb->title, 'item' => Locale::absoluteUrl($crumb, $language)];
 		}
 		if (count($crumbs) > 1) $graph[] = ['@type' => 'BreadcrumbList', 'itemListElement' => $crumbs];

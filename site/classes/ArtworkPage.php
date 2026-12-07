@@ -14,13 +14,35 @@ class ArtworkPage extends DefaultPage
 	}
 
 	/** Selector for published works visible in the current language (optionally one category). */
-	public static function catalogSelector(?Page $category = null): string
+	public static function catalogSelector(?Page $scope = null): string
 	{
 		$parts = ['template=artwork', 'images.count>0', 'sort=sort'];
-		if ($category && $category->id) $parts[] = "categories=$category";
+		if ($scope && $scope->id) $parts[] = self::scopeSelector($scope);
 		$active = Locale::activeSelector();
 		if ($active !== '') $parts[] = $active;
 		return implode(', ', $parts);
+	}
+
+	/**
+	 * Works of a catalogue section (Ceramics, Paintings: the section itself or any of its categories is chosen
+	 * in "Категории") or of one category. Works with no category at all belong to Ceramics.
+	 */
+	public static function scopeSelector(Page $scope): string
+	{
+		if ($scope->template->name !== 'ceramics') return "categories=$scope->id";
+		$ids = array_merge([$scope->id], $scope->children('template=category, include=all')->explode('id'));
+		$own = 'categories=' . implode('|', $ids);
+		return $scope->path === '/ceramics/' ? "($own), (categories.count=0)" : $own;
+	}
+
+	/** The catalogue section this work belongs to (by its first category); Ceramics by default. */
+	public function section(): Page
+	{
+		foreach ($this->get('categories') as $category) {
+			if ($category->template->name === 'ceramics') return $category;
+			if ($category->parent->template->name === 'ceramics') return $category->parent;
+		}
+		return wire()->pages->get('/ceramics/');
 	}
 
 	/** Dimensions as "62 × 48 × 10 см", or empty when unknown. */

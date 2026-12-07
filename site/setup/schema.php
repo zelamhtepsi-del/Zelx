@@ -362,7 +362,7 @@ function context(string $templateName, string $fieldName, array $data): void {
 
 $templateLabels = [
 	// Public content
-	'ceramics' => 'Керамика (каталог)',
+	'ceramics' => 'Раздел каталога (Керамика, Картины)',
 	'category' => 'Категория керамики',
 	'collections' => 'Коллекции керамики',
 	'collection' => 'Коллекция / материал архива',
@@ -441,12 +441,18 @@ if (!$home->title->getLanguageValue($en)) {
 }
 
 ensurePage('/', 'ceramics', 'ceramics', ['Керамика', 'Ceramics']);
+ensurePage('/', 'paintings', 'ceramics', ['Картины', 'Paintings']);
+// «Картины» briefly existed as a ceramics category; it is a section of its own now. Removed if no work uses it.
+$stray = $pages->get('/ceramics/paintings/');
+if ($stray->id && $stray->template->name === 'category' && !$pages->count("template=artwork, categories=$stray, include=all")) {
+	$pages->delete($stray);
+	out('Page -/ceramics/paintings/ (now the /paintings/ section)');
+}
 foreach ([
 	'mirrors' => ['Зеркала', 'Mirrors'],
 	'art-objects' => ['Арт-объекты', 'Art Objects'],
 	'lighting' => ['Светильники', 'Lighting'],
 	'wall-art' => ['Настенная керамика', 'Wall Art'],
-	'paintings' => ['Картины', 'Paintings'],
 	'vases' => ['Вазы', 'Vases'],
 	'brooches' => ['Броши', 'Brooches'],
 	'pendants' => ['Кулоны', 'Pendants'],
@@ -517,8 +523,10 @@ foreach ($directories as $name => [$titles, $items]) {
 // 6. Page-reference fields, then every template's fields in display order
 // ---------------------------------------------------------------------------
 
-pageRef('categories', 'Категории', 'category', '/ceramics/', true, [
-	'description' => 'Произведение может быть в нескольких категориях. Адрес страницы от этого не меняется.']);
+pageRef('categories', 'Категории', 'category', null, true, [
+	'template_id' => 0,
+	'template_ids' => array_values(array_filter([wire()->templates->get('category')?->id, wire()->templates->get('ceramics')?->id])),
+	'description' => 'Раздел («Керамика», «Картины») или его категория. Можно несколько; адрес страницы от этого не меняется.']);
 pageRef('collections_ref', 'Коллекции', 'collection', '/ceramics/collections/', true);
 pageRef('materials', 'Материалы', 'tag', '/tools/materials/', true, ['addable' => 1, 'columnWidth' => 50,
 	'description' => 'Выберите из списка или добавьте новый. Английское название материала — в «Служебное → Материалы».']);

@@ -79,7 +79,8 @@ final class Admin
 		};
 		$name = $page->template->name;
 		if ($name === 'artwork') {
-			$add($pages->get('/ceramics/'), 'Каталог «Керамика» — все работы');
+			$section = $page instanceof ArtworkPage ? $page->section() : $pages->get('/ceramics/');
+			$add($section, 'Каталог «' . $section->title . '» — все работы');
 			foreach ($page->get('categories') as $category) $add($category, 'Категория «' . $category->title . '»');
 			foreach ($page->get('collections_ref') as $collection) $add($collection, 'Коллекция «' . $collection->title . '»');
 			foreach ($pages->find("template=project|collection, works=$page, include=all") as $item) $add($item, ($item->template->name === 'project' ? 'Проект' : 'Коллекция') . ' «' . $item->title . '»');
@@ -94,7 +95,7 @@ final class Admin
 			$add($page->parent, 'Страница «' . $page->parent->title . '» (у публикации нет своей страницы)');
 		} elseif ($name === 'category') {
 			$count = $pages->count("template=artwork, categories=$page, include=all");
-			$add($pages->get('/ceramics/'), "Меню каталога «Керамика». Работ в категории: $count (включая черновики)");
+			$add($page->parent, "Меню каталога «{$page->parent->title}». Работ в категории: $count (включая черновики)");
 		} elseif (in_array($name, ['about', 'contact', 'projects', 'archive', 'press', 'ceramics'], true)) {
 			$add($pages->get('/'), 'Главное меню сайта');
 		}

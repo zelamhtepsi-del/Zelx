@@ -1,7 +1,7 @@
 <?php namespace ProcessWire;
 
 /**
- * Ceramics catalogue (all works) and, via category.php, one category — one screen:
+ * A catalogue section (Ceramics, Paintings: all its works) and, via category.php, one category — one screen:
  * filters with counts, a 6 × 2 grid of works, pages with a progress bar.
  * Category links are real URLs; site.js swaps only the #catalog region without reloading.
  *
@@ -26,11 +26,11 @@ $filter = static function (Page $target, string $label, int $count) use ($page):
 		<h1 class="caps" data-catalog-title><?= Ui::e((string) $ceramics->title) ?></h1>
 		<nav aria-label="<?= Ui::e(Ui::t('categories')) ?>" data-catalog-nav>
 			<ul role="list">
-				<?= $filter($ceramics, Ui::t('allWorks'), $pages->count(ArtworkPage::catalogSelector())) ?>
+				<?= $filter($ceramics, Ui::t('allWorks'), $pages->count(ArtworkPage::catalogSelector($ceramics))) ?>
 <?php foreach ($ceramics->publicCategories() as $category): ?>
 				<?= $filter($category, (string) $category->title, $pages->count(ArtworkPage::catalogSelector($category))) ?>
 <?php endforeach; ?>
-<?php if (Locale::isAvailable($collections, Locale::current())): ?>
+<?php if ($collections->parent->id === $ceramics->id && Locale::isAvailable($collections, Locale::current())): ?>
 				<li><a href="<?= $collections->url ?>"><?= Ui::e((string) $collections->title) ?></a></li>
 <?php endif; ?>
 			</ul>

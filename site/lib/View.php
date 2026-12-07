@@ -9,7 +9,7 @@ namespace ProcessWire;
 final class View
 {
 	/** Main sections in menu order; only those that exist in the current language. @return Page[] */
-	public static function sections(array $paths = ['/ceramics/', '/projects/', '/archive/', '/about/', '/press/', '/contact/']): array
+	public static function sections(array $paths = ['/ceramics/', '/paintings/', '/projects/', '/archive/', '/about/', '/press/', '/contact/']): array
 	{
 		$out = [];
 		foreach ($paths as $path) {
@@ -19,10 +19,10 @@ final class View
 		return $out;
 	}
 
-	/** The top-level section a page belongs to (works belong to Ceramics). */
+	/** The top-level section a page belongs to (a work belongs to its catalogue section). */
 	public static function sectionOf(Page $page): ?Page
 	{
-		if ($page->template->name === 'artwork') return wire()->pages->get('/ceramics/');
+		if ($page instanceof ArtworkPage) return $page->section();
 		if ($page->id === 1) return null;
 		return $page->rootParent;
 	}

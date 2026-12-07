@@ -20,10 +20,10 @@ $specs += $page->facts();
 $specs[Ui::t('author')] = Ui::t('artistName');
 $mailto = $page->mailtoInquiry();
 $summary = trim((string) $page->get('summary'));
-[$previous, $next] = View::neighbours($page, ArtworkPage::catalogSelector());
+$ceramics = $page->section();
+[$previous, $next] = View::neighbours($page, ArtworkPage::catalogSelector($ceramics));
 $images = Media::visible($page, 'images');
 $count = count($images);
-$ceramics = $pages->get('/ceramics/');
 $zoomWidth = (int) $config->site['imageZoomWidth'];
 $video = View::video($page);
 ?>
@@ -31,7 +31,7 @@ $video = View::video($page);
 	<section class="work__info">
 		<nav class="crumbs caps" aria-label="breadcrumbs">
 			<a href="<?= $ceramics->url ?>"><?= Ui::e((string) $ceramics->title) ?></a>
-<?php if ($categories->count()): ?>
+<?php if ($categories->count() && $categories->first()->id !== $ceramics->id): ?>
 			/ <a href="<?= $categories->first()->url ?>"><?= Ui::e((string) $categories->first()->title) ?></a>
 <?php endif; ?>
 		</nav>
