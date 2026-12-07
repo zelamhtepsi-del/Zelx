@@ -446,6 +446,7 @@ foreach ([
 	'art-objects' => ['Арт-объекты', 'Art Objects'],
 	'lighting' => ['Светильники', 'Lighting'],
 	'wall-art' => ['Настенная керамика', 'Wall Art'],
+	'paintings' => ['Картины', 'Paintings'],
 	'vases' => ['Вазы', 'Vases'],
 	'brooches' => ['Броши', 'Brooches'],
 	'pendants' => ['Кулоны', 'Pendants'],
