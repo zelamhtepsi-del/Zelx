@@ -258,6 +258,8 @@ deploy() {
 	fi
 	log "first fill (seed-initial.php, creates each page once)"
 	(cd "$release_dir" && "$PHP_BIN" site/setup/seed-initial.php "$SHARED/import/initial")
+	log "owner's requested content (seed-changes.php, each change once)"
+	(cd "$release_dir" && "$PHP_BIN" site/setup/seed-changes.php)
 
 	switch_to "$id"
 	link_aliases
