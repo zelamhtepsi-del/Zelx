@@ -487,7 +487,18 @@ ensurePage('/', 'contact', 'contact', ['Контакты', 'Contact']);
 ensurePage('/', 'privacy', 'basic-page', ['Конфиденциальность', 'Privacy'], ['hidden' => true]);
 
 ensurePage('/', 'tools', 'tools', ['Служебное', 'Tools'], ['hidden' => true]);
-ensurePage('/tools/', 'settings', 'settings', ['Настройки сайта', 'Site settings']);
+$settingsPage = ensurePage('/tools/', 'settings', 'settings', ['Настройки сайта', 'Site settings']);
+// The owner's Instagram (@asiyabareeva), added once to «Официальные профили»; removing it there removes it from the site.
+if ($settingsPage->id && $settingsPage->template->hasField('same_as') && !$settingsPage->meta('instagram-added')) {
+	$settingsPage->of(false);
+	$profiles = trim((string) $settingsPage->get('same_as'));
+	if (!preg_match('~instagram\.com/~i', $profiles)) {
+		$settingsPage->set('same_as', trim($profiles . "\nhttps://www.instagram.com/asiyabareeva/"));
+		$settingsPage->save('same_as');
+		out('Settings: Instagram added to official profiles');
+	}
+	$settingsPage->meta('instagram-added', 1);
+}
 ensurePage('/tools/', 'organizations', 'organizations', ['Пресса и партнёры (логотипы)', 'Press and partners']);
 $directories = [
 	'materials' => [['Материалы', 'Materials'], []],

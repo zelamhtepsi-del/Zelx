@@ -71,6 +71,9 @@ return [
 	'toHome' => ['На главную', 'Go to the home page'],
 	'copyright' => ['© %1$d %2$s. Все права на изображения принадлежат их авторам.', '© %1$d %2$s. All image rights belong to their authors.'],
 	'copyrightShort' => ['© %s', '© %s'],
+	'instagram' => ['Instagram %s', 'Instagram %s'],
+	// Russian law requires this note next to links to Meta's services.
+	'instagramNote' => ['* Instagram принадлежит Meta, признанной экстремистской и запрещённой в РФ', ''],
 	'privacy' => ['Конфиденциальность', 'Privacy'],
 	'cm' => ['см', 'cm'],
 	'mm' => ['мм', 'mm'],

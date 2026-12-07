@@ -25,6 +25,11 @@ $aside = View::sections(['/press/', '/contact/']);
 $footerSections = View::sections(['/about/', '/press/', '/contact/']);
 $email = trim((string) $settings->get('email'));
 $sameAs = array_values(array_filter(array_map('trim', preg_split('/\R/u', (string) $settings->get('same_as')) ?: [])));
+// Instagram (from «Официальные профили»): an icon in the header, «@handle» in the footer.
+$instagram = current(array_filter($sameAs, static fn(string $url): bool => (bool) preg_match('~//(www\.)?instagram\.com/~i', $url))) ?: '';
+$instagramHandle = $instagram !== '' ? '@' . trim((string) parse_url($instagram, PHP_URL_PATH), '/') : '';
+$instagramNote = $instagram !== '' ? Ui::t('instagramNote') : '';
+$instagramMark = $instagramNote !== '' ? '*' : '';
 // Each domain gets its own analytics: .ru — Yandex Metrika, .com — Google Analytics.
 $metrikaId = $language->isDefault() ? preg_replace('/\D/', '', (string) $settings->get('metrika_id')) : '';
 $gaId = $language->isDefault() ? '' : preg_replace('/[^A-Z0-9-]/', '', strtoupper((string) $settings->get('ga_id')));
@@ -66,6 +71,9 @@ $analytics = Seo::indexable() && !$is404 && ($metrikaId !== '' || $gaId !== '');
 			</ul>
 			<ul class="site-nav__list site-nav__list--aside" role="list">
 				<?= View::sectionLinks($aside, $section, 'site-nav__link') ?>
+<?php if ($instagram !== ''): ?>
+				<li><a class="site-nav__link ig" href="<?= Ui::e($instagram) ?>" rel="me noopener" target="_blank" aria-label="<?= Ui::e(Ui::t('instagram', $instagramHandle)) ?>"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="12" r="4.4" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="17.6" cy="6.4" r="1.1" fill="currentColor"/></svg><span class="ig__name"><?= Ui::e($instagramHandle) ?></span></a><?= $instagramMark ?></li>
+<?php endif; ?>
 				<li><?= View::languageLink($page, 'site-nav__link lang') ?></li>
 			</ul>
 		</nav>
@@ -81,13 +89,16 @@ $analytics = Seo::indexable() && !$is404 && ($metrikaId !== '' || $gaId !== '');
 <?php $privacy = $pages->get('/privacy/'); if ($privacy->id && Locale::isAvailable($privacy, $language)): ?>
 		<a href="<?= $privacy->url ?>"><?= Ui::e(Ui::t('privacy')) ?></a>
 <?php endif; ?>
+<?php if ($instagramNote !== ''): ?>
+		<span class="site-footer__note"><?= Ui::e($instagramNote) ?></span>
+<?php endif; ?>
 	</p>
 	<ul class="site-footer__links" role="list">
 <?php if ($email !== ''): ?>
 		<li><a href="mailto:<?= Ui::e($email) ?>"><?= Ui::e($email) ?></a></li>
 <?php endif; ?>
 <?php foreach ($sameAs as $url): $host = preg_replace('/^www\./', '', (string) parse_url($url, PHP_URL_HOST)); ?>
-		<li><a href="<?= Ui::e($url) ?>" rel="me"><?= Ui::e(preg_replace('/\.(com|ru|org|net)$/', '', $host ?: $url)) ?></a></li>
+		<li><a href="<?= Ui::e($url) ?>" rel="me"><?= Ui::e($url === $instagram ? 'Instagram ' . $instagramHandle : preg_replace('/\.(com|ru|org|net)$/', '', $host ?: $url)) ?></a><?= $url === $instagram ? $instagramMark : '' ?></li>
 <?php endforeach; ?>
 		<?= View::sectionLinks($footerSections, $section, '') ?>
 		<li><?= View::languageLink($page) ?></li>
