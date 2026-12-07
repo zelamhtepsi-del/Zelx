@@ -9,7 +9,7 @@ namespace ProcessWire;
 final class View
 {
 	/** Main sections in menu order; only those that exist in the current language. @return Page[] */
-	public static function sections(array $paths = ['/ceramics/', '/paintings/', '/projects/', '/archive/', '/about/', '/press/', '/contact/']): array
+	public static function sections(array $paths = ['/ceramics/', '/paintings/', '/furniture/', '/projects/', '/archive/', '/about/', '/press/', '/contact/']): array
 	{
 		$out = [];
 		foreach ($paths as $path) {

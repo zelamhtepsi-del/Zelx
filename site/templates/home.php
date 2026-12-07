@@ -19,6 +19,7 @@ $press = $pages->get('/press/');
 $counts = [
 	'/ceramics/' => $pages->count(ArtworkPage::catalogSelector($pages->get('/ceramics/'))),
 	'/paintings/' => $pages->count(ArtworkPage::catalogSelector($pages->get('/paintings/'))),
+	'/furniture/' => $pages->count(ArtworkPage::catalogSelector($pages->get('/furniture/'))),
 	'/projects/' => View::available($pages->get('/projects/')->children('template=project'))->count(),
 	'/archive/' => View::available($pages->get('/archive/')->children())->count(),
 ];
@@ -36,7 +37,7 @@ $total = count($slides);
 	<section class="home__menu">
 		<h1 class="visually-hidden"><?= Ui::e(Ui::t('artistName')) ?></h1>
 		<ul class="bigmenu" role="list">
-<?php foreach (View::sections(['/ceramics/', '/paintings/', '/projects/', '/archive/', '/about/']) as $section): $count = $counts[$section->path] ?? 0; ?>
+<?php foreach (View::sections(['/ceramics/', '/paintings/', '/furniture/', '/projects/', '/archive/', '/about/']) as $section): $count = $counts[$section->path] ?? 0; ?>
 			<li><a href="<?= $section->url ?>"><span class="bigmenu__name"><?= Ui::e((string) $section->title) ?></span><?= $count ? '<sup>' . $count . '</sup>' : '' ?></a></li>
 <?php endforeach; ?>
 		</ul>
