@@ -47,6 +47,13 @@ final class Seo
 			$tags[] = '<meta property="og:image:width" content="' . $variant->width . '">';
 			$tags[] = '<meta property="og:image:height" content="' . $variant->height . '">';
 			$tags[] = '<meta name="twitter:card" content="summary_large_image">';
+		} else {
+			// No photograph of its own: the framed logo (assets/icons/share.png, built by bin/build-icons.py).
+			$share = rtrim(Locale::absoluteUrl(wire()->pages->get(1), $language), '/') . wire()->config->urls->templates . 'assets/icons/share.png';
+			$tags[] = '<meta property="og:image" content="' . Ui::e($share) . '">';
+			$tags[] = '<meta property="og:image:width" content="1200">';
+			$tags[] = '<meta property="og:image:height" content="630">';
+			$tags[] = '<meta name="twitter:card" content="summary_large_image">';
 		}
 
 		// Each domain gets its own tools: .ru — Yandex, .com — Google and Pinterest.

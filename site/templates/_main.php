@@ -46,6 +46,10 @@ $analytics = Seo::indexable() && !$is404 && ($metrikaId !== '' || $gaId !== '');
 <link rel="preload" href="<?= $assets ?>fonts/fira-cyrillic-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= $version('css/site.css') ?>">
 <meta name="theme-color" content="#FBFBFF">
+<link rel="icon" href="<?= $version('icons/favicon.ico') ?>" sizes="48x48">
+<link rel="icon" href="<?= $version('icons/favicon.svg') ?>" type="image/svg+xml">
+<link rel="apple-touch-icon" href="<?= $version('icons/apple-touch-icon.png') ?>">
+<link rel="manifest" href="<?= $assets ?>icons/site.webmanifest">
 <?= $is404 ? '' : Seo::jsonLd($page) ?>
 
 <script src="<?= $version('js/site.js') ?>" defer></script>
