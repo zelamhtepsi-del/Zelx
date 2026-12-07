@@ -4,6 +4,9 @@
 #   backup-with-files database dump + all uploaded files (site/assets/files)
 #   rollback          switch to an earlier release (empty "release" = the previous one);
 #                     with "db_backup" also restores that database dump (a safety dump is taken first)
+#   com-folder-plain  main site: the .com folder of the panel becomes a plain folder again (to issue its SSL
+#                     certificate in the panel); .com shows the panel's placeholder until com-folder-link
+#   com-folder-link   main site: the .com folder shows the site again (any main deploy does this too)
 name: "Site: rollback, backup, status"
 
 on:
@@ -15,7 +18,7 @@ on:
         default: test
       action:
         type: choice
-        options: [status, backup, backup-with-files, rollback]
+        options: [status, backup, backup-with-files, rollback, com-folder-plain, com-folder-link]
         default: status
       release:
         description: "rollback: release id (see status). Empty = one release back, or the live one when db_backup is set"
@@ -40,6 +43,7 @@ env:
   DEPLOY_PATH: ${{ inputs.site == 'production' && (vars.PROD_DEPLOY_PATH || '/var/www/u3755921/data/www/asiyabareeva.ru') || (vars.DEPLOY_PATH || '/var/www/u3755921/data/www/test.asiyabareeva.ru') }}
   SITE_ENV: ${{ inputs.site == 'production' && 'production' || 'staging' }}
   PHP_BIN: ${{ vars.PHP_BIN || 'php83' }}
+  ALIAS_PATHS: ${{ inputs.site == 'production' && (vars.PROD_ALIAS_PATHS || '/var/www/u3755921/data/www/asiyabareeva.com') || '' }}
 
 jobs:
   run:
@@ -76,11 +80,13 @@ jobs:
               args=(rollback)
               [ -n "$RELEASE" ] && args+=("$RELEASE")
               [ -n "$DB_BACKUP" ] && args+=(--db "$DB_BACKUP") ;;
+            com-folder-plain) args=(unlink-aliases) ;;
+            com-folder-link) args=(link-aliases) ;;
             *) echo "::error::Unknown action"; exit 1 ;;
           esac
           DEPLOY_BASE="$(dirname "$(dirname "$DEPLOY_PATH")")/deploy/$(basename "$DEPLOY_PATH")"
           {
-            for name in DEPLOY_PATH DEPLOY_BASE PHP_BIN; do printf 'export %s=%q\n' "$name" "${!name}"; done
+            for name in DEPLOY_PATH DEPLOY_BASE PHP_BIN ALIAS_PATHS; do printf 'export %s=%q\n' "$name" "${!name}"; done
             printf 'export SITE_ENV=%q\n' "$SITE_ENV"
             echo '{'
             cat deploy/remote.sh

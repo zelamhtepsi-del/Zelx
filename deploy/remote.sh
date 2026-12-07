@@ -148,6 +148,28 @@ link_aliases() {
 	done
 }
 
+# Production: give the alias folders back to the hosting panel as plain folders (for example, so that the panel
+# can issue a Let's Encrypt certificate for asiyabareeva.com). The last kept original folder comes back if there
+# is one, otherwise an empty folder. The next deploy (or link-aliases) links them to the site again.
+unlink_aliases() {
+	[ "$SITE_ENV" = production ] || die "unlink-aliases is for the main site only"
+	local alias keep
+	for alias in ${ALIAS_PATHS:-}; do
+		alias="${alias%/}"
+		[ "$alias" = "$DEPLOY_PATH" ] && continue
+		[ -L "$alias" ] || { log "$(basename "$alias") is already a plain folder"; continue; }
+		rm "$alias"
+		keep="$(ls -1dt "$BASE/backups/original-$(basename "$alias")-"* 2>/dev/null | head -n 1 || true)"
+		if [ -n "$keep" ] && [ -d "$keep" ]; then
+			mv "$keep" "$alias"
+			log "$(basename "$alias"): plain folder again (restored ${keep#$BASE/})"
+		else
+			mkdir -p "$alias"
+			log "$(basename "$alias"): plain empty folder"
+		fi
+	done
+}
+
 staging_htaccess() {
 	local file="$1/.htaccess"
 	if [ -n "${AUTH_HTPASSWD:-}" ]; then
@@ -290,5 +312,7 @@ case "$command" in
 	rollback) rollback "$@" ;;
 	backup) lock; backup "${1:-}" ;;
 	status) status ;;
+	unlink-aliases) lock; unlink_aliases ;;
+	link-aliases) lock; link_aliases ;;
 	*) die "unknown command: $command" ;;
 esac
