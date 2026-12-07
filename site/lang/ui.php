@@ -32,6 +32,8 @@ return [
 	'photo' => ['Фото', 'Photo'],
 	'inquire' => ['Запросить информацию о работе', 'Inquire about this work'],
 	'inquireSubject' => ['Запрос: %s', 'Inquiry: %s'],
+	'commission' => ['Керамика на заказ', 'Ceramics to order'],
+	'commissionSubject' => ['Керамика на заказ', 'Ceramics to order'],
 	'location' => ['Место', 'Location'],
 	'role' => ['Роль', 'Role'],
 	'client' => ['Заказчик', 'Client'],

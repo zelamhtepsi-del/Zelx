@@ -19,6 +19,15 @@ final class View
 		return $out;
 	}
 
+	/** Where «Керамика на заказ» leads: a letter to the studio, or the contact page; empty when neither exists. */
+	public static function commissionUrl(): string
+	{
+		$email = trim((string) Ui::settings()->get('email'));
+		if ($email !== '') return 'mailto:' . $email . '?subject=' . rawurlencode(Ui::t('commissionSubject'));
+		$contact = wire()->pages->get('/contact/');
+		return $contact->id && Locale::isAvailable($contact, Locale::current()) ? $contact->url : '';
+	}
+
 	/** The top-level section a page belongs to (a work belongs to its catalogue section). */
 	public static function sectionOf(Page $page): ?Page
 	{

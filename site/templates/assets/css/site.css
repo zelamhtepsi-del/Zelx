@@ -358,6 +358,10 @@ button { font: inherit; color: inherit; letter-spacing: inherit; background: non
 .work__text { font-size: var(--fs-small); }
 .ask { display: flex; justify-content: space-between; align-items: center; gap: var(--s-4); border-top: 1px solid var(--ink); padding-top: 12px; margin-top: auto; }
 .ask a.link { border-bottom: 1px solid var(--ink); }
+/* «Керамика на заказ»: quiet, in grey, no frame or button */
+.commission { margin-top: calc(var(--s-3) * -1); color: var(--stone); }
+.commission a, .home__links a.home__quiet { color: var(--stone); border-bottom-color: transparent; }
+.commission a:hover, .home__links a.home__quiet:hover { color: var(--ink); border-bottom-color: var(--olive); }
 .stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--s-3); min-height: 0; }
 .stage__main { display: grid; justify-items: center; align-items: center; min-height: 0; }
 .stage__frame { width: 100%; aspect-ratio: var(--ratio, 2 / 3); max-height: 72svh; max-width: calc(72svh * var(--ratio, 0.66)); }

@@ -48,6 +48,9 @@ $video = View::video($page);
 				<?= $next ? '<a href="' . $next->url . '" rel="next" aria-label="' . Ui::e(Ui::t('nextWork')) . '">→</a>' : '<span aria-hidden="true">→</span>' ?>
 			</span>
 		</div>
+<?php if ($ceramics->path === '/ceramics/' && ($commission = View::commissionUrl()) !== ''): ?>
+		<p class="commission caps"><a href="<?= Ui::e($commission) ?>"><?= Ui::e(Ui::t('commission')) ?></a></p>
+<?php endif; ?>
 	</section>
 <?php if ($count): $first = $images[0]; ?>
 	<section class="stage" aria-label="<?= Ui::e(Ui::t('photosOf')) ?>" data-stage>

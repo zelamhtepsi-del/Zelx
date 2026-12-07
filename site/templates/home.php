@@ -51,6 +51,9 @@ $total = count($slides);
 <?php if ($press->id && Locale::isAvailable($press, $language)): ?>
 				<a href="<?= $press->url ?>"><?= Ui::e((string) $press->title) ?></a>
 <?php endif; ?>
+<?php if (($commission = View::commissionUrl()) !== ''): ?>
+				<a class="home__quiet" href="<?= Ui::e($commission) ?>"><?= Ui::e(Ui::t('commission')) ?></a>
+<?php endif; ?>
 			</p>
 		</div>
 	</section>
