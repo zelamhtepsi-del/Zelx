@@ -1,4 +1,5 @@
-# Deploys the closed test site (test.asiyabareeva.ru) on every push to main, or by hand.
+# Deploys the closed test site (test.asiyabareeva.ru) by hand only (Actions → «Deploy test site»).
+# Changes go straight to the main site with «Deploy main site»; the test site is kept for experiments.
 # The main domains (.ru/.com) are not touched: remote.sh refuses them unless SITE_ENV=production.
 #
 # Secrets (Settings → Secrets and variables → Actions → Secrets):
@@ -13,8 +14,6 @@
 name: Deploy test site
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

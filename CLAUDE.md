@@ -50,8 +50,10 @@
   fixed поверх страницы, без JS не показывается, ≤ 2,5 с, с reduced-motion — без движения.
 
 ## Деплой
-- Только тестовый сайт `test.asiyabareeva.ru` через GitHub Actions (`.github/workflows/`, `deploy/remote.sh`);
-  основные домены .ru/.com не трогать без согласия владельца.
+- Правки владельца идут сразу на основной сайт: коммит → push в `asiyabareeva/main` → запуск «Deploy main site»
+  (`gh api -X POST repos/zelamhtepsi-del/asiyabareeva/actions/workflows/deploy-production.yml/dispatches
+  -f ref=main -f 'inputs[confirm]=asiyabareeva.ru'`). Владелец сам смотрит сайт — без скриншотов и обходов страниц.
+  Тестовый сайт `test.asiyabareeva.ru` — только ручной запуск «Deploy test site», для экспериментов.
 - `site/assets/` и `config-local.php` живут в `shared/` на сервере: деплой их не перезаписывает.
 - `schema.php` и `seed-press.php` выполняются при каждом деплое: страницы создавать только через
   `ensurePage()`/`SetupPages` (создаются один раз, удалённое владельцем не возвращается).
