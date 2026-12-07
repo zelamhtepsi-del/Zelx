@@ -47,7 +47,7 @@
 	--weight-text: 300;
 	--weight-label: 400;
 	--track-label: 0.08em;
-	--track-display: 0;
+	--track-display: -0.02em;  /* headings: slightly tighter than the font's default */
 
 	--fs-label: 0.6875rem;     /* 11 — capitals: navigation, meta, captions */
 	--fs-small: 0.8125rem;     /* 13 */
@@ -76,10 +76,15 @@
 	--logo-w: 110px;
 	--frame: 9px;             /* photo inset inside the frame */
 	--tick: 14px;             /* corner tick length */
+	--frame-color: var(--olive); /* frame line and ticks: the site's accent line */
+	--frame-line: 1px;        /* frame line width (0.5px on retina screens) */
 	--loader-w: min(60vw, 360px);
 	--ease: 150ms ease;
 
 	color-scheme: light;
+}
+@media (min-resolution: 2dppx) {
+	:root { --frame-line: 0.5px; }
 }
 @media (min-width: 640px) {
 	:root { --columns: 8; --m: 20px; --gap: 8px; --fs-h1: 2.75rem; }
@@ -137,6 +142,7 @@ button { font: inherit; color: inherit; letter-spacing: inherit; background: non
 	font-size: var(--fs-h1);
 	font-weight: 300;
 	line-height: var(--lh-display);
+	letter-spacing: var(--track-display);
 	text-transform: uppercase;
 }
 /* Underlined in olive: the current item, links in running captions */
@@ -182,15 +188,14 @@ button { font: inherit; color: inherit; letter-spacing: inherit; background: non
 
 /* ---------- Frame: hairline border, 45° ticks at the corners (as in the logo) ---------- */
 .fr { position: relative; padding: var(--frame); }
-.fr::before { content: ""; position: absolute; inset: calc(var(--frame) / 2 - 1px); border: 1px solid var(--ink); pointer-events: none; }
+.fr::before { content: ""; position: absolute; inset: calc(var(--frame) / 2 - var(--frame-line)); border: var(--frame-line) solid var(--frame-color); pointer-events: none; }
 .fr::after {
-	content: ""; position: absolute; inset: calc(var(--frame) / 2 - 1px - var(--tick) * 0.35); pointer-events: none;
-	--t: linear-gradient(var(--ink), var(--ink));
+	content: ""; position: absolute; inset: calc(var(--frame) / 2 - var(--frame-line) - var(--tick) * 0.35); pointer-events: none;
 	background:
-		linear-gradient(45deg, transparent calc(50% - 0.75px), var(--ink) calc(50% - 0.75px), var(--ink) calc(50% + 0.75px), transparent calc(50% + 0.75px)) left top / var(--tick) var(--tick) no-repeat,
-		linear-gradient(-45deg, transparent calc(50% - 0.75px), var(--ink) calc(50% - 0.75px), var(--ink) calc(50% + 0.75px), transparent calc(50% + 0.75px)) right top / var(--tick) var(--tick) no-repeat,
-		linear-gradient(-45deg, transparent calc(50% - 0.75px), var(--ink) calc(50% - 0.75px), var(--ink) calc(50% + 0.75px), transparent calc(50% + 0.75px)) left bottom / var(--tick) var(--tick) no-repeat,
-		linear-gradient(45deg, transparent calc(50% - 0.75px), var(--ink) calc(50% - 0.75px), var(--ink) calc(50% + 0.75px), transparent calc(50% + 0.75px)) right bottom / var(--tick) var(--tick) no-repeat;
+		linear-gradient(45deg, transparent calc(50% - var(--frame-line) / 2), var(--frame-color) calc(50% - var(--frame-line) / 2), var(--frame-color) calc(50% + var(--frame-line) / 2), transparent calc(50% + var(--frame-line) / 2)) left top / var(--tick) var(--tick) no-repeat,
+		linear-gradient(-45deg, transparent calc(50% - var(--frame-line) / 2), var(--frame-color) calc(50% - var(--frame-line) / 2), var(--frame-color) calc(50% + var(--frame-line) / 2), transparent calc(50% + var(--frame-line) / 2)) right top / var(--tick) var(--tick) no-repeat,
+		linear-gradient(-45deg, transparent calc(50% - var(--frame-line) / 2), var(--frame-color) calc(50% - var(--frame-line) / 2), var(--frame-color) calc(50% + var(--frame-line) / 2), transparent calc(50% + var(--frame-line) / 2)) left bottom / var(--tick) var(--tick) no-repeat,
+		linear-gradient(45deg, transparent calc(50% - var(--frame-line) / 2), var(--frame-color) calc(50% - var(--frame-line) / 2), var(--frame-color) calc(50% + var(--frame-line) / 2), transparent calc(50% + var(--frame-line) / 2)) right bottom / var(--tick) var(--tick) no-repeat;
 }
 /* A photograph filling its frame (cover): the box comes from the layout, so nothing moves while it loads. */
 .fr--fill img, .fr--fill video {
@@ -360,8 +365,9 @@ button { font: inherit; color: inherit; letter-spacing: inherit; background: non
 	.work__info { grid-column: 1 / 5; }
 	.work__title { margin: var(--s-5) 0 var(--s-3); font-size: 56px; }
 	.stage { grid-column: 6 / 13; grid-template-columns: minmax(0, 1fr) 72px; grid-template-rows: minmax(0, 1fr); gap: var(--s-4); }
-	.stage__main { justify-items: end; }
-	.stage__frame { width: auto; height: 100%; max-height: none; max-width: 100%; }
+	/* The frame takes the largest size of the photo's proportions that fits the column and the screen. */
+	.stage__main { justify-items: end; container-type: size; }
+	.stage__frame { width: min(100cqw, 100cqh * var(--ratio, 0.66)); height: auto; max-height: none; max-width: none; }
 	.thumbs { flex-direction: column; align-items: stretch; }
 	.thumbs a { width: 100%; height: auto; aspect-ratio: 2 / 3; }
 	.thumbs__count { margin: auto 0 0; text-align: center; }
