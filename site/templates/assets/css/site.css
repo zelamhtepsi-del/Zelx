@@ -77,7 +77,7 @@
 	--frame: 9px;             /* photo inset inside the frame */
 	--tick: 14px;             /* corner tick length */
 	--frame-color: var(--olive); /* frame line and ticks: thin olive on phones, ink on desktop */
-	--frame-line: 2px;        /* frame line width (1.5px on retina phones; 2px on desktop) */
+	--frame-line: 2px;        /* frame line width (1.5px on retina phones; 1px on desktop) */
 	--tick-line: 1px;         /* corner tick width (0.5px on retina phones; 1.5px on desktop) */
 	--loader-w: min(60vw, 360px);
 	--ease: 150ms ease;
@@ -93,7 +93,7 @@
 @media (min-width: 1024px) {
 	:root {
 		--columns: 12; --m: 24px; --hd: 84px; --bt: 48px; --logo-w: 150px; --frame: 16px; --tick: 16px;
-		--frame-color: var(--ink); --frame-line: 2px; --tick-line: 1.5px;
+		--frame-color: var(--ink); --frame-line: 1px; --tick-line: 1.5px;
 		--fs-h1: 3.5rem; --fs-display: min(6.4vh, 3.75rem);
 	}
 }
@@ -362,7 +362,7 @@ button { font: inherit; color: inherit; letter-spacing: inherit; background: non
 .thumbs { display: flex; gap: var(--s-2); align-items: center; }
 .thumbs a { position: relative; display: block; width: 40px; height: 56px; flex: none; }
 .thumbs img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
-.thumbs a.is-on { outline: 2px solid var(--olive); outline-offset: 2px; }
+.thumbs a.is-on { outline: 1px solid var(--olive); outline-offset: 2px; }
 .thumbs__count { margin-left: auto; }
 @media (min-width: 1024px) {
 	.work { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 var(--gap); }
